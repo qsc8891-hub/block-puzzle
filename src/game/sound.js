@@ -209,6 +209,33 @@ export const Sound = {
     noise(0.07, { vol: 0.2, type: 'bandpass', f0: 2600, f1: 1200, q: 2, delay: 0.035 });
     tone(jit(160), 0.14, { vol: 0.22, slide: -90, send: 0.05 });
   },
+  // 얼음 금 감: 짱 (짧고 높은 유리 소리)
+  iceCrack() {
+    bell(jit(2349), 0.18, 0.06, 0, 0.3);
+    noise(0.06, { vol: 0.18, type: 'highpass', f0: 4000, f1: 2500 });
+    tone(jit(900), 0.06, { type: 'triangle', vol: 0.06, slide: -300 });
+  },
+  // 얼음 깨짐: 쨍그랑
+  iceBreak() {
+    noise(0.2, { vol: 0.26, type: 'highpass', f0: 6000, f1: 2000, send: 0.2 });
+    for (let i = 0; i < 4; i++) bell(PENTA[9 + Math.floor(Math.random() * 6)], 0.25, 0.045, i * 0.03, 0.4);
+    tone(jit(420), 0.1, { vol: 0.12, slide: -200 });
+  },
+  // 덩굴 걷힘: 사각
+  vine() {
+    noise(0.12, { vol: 0.2, type: 'bandpass', f0: 3000, f1: 1500, q: 1.2 });
+    tone(jit(330), 0.08, { type: 'triangle', vol: 0.08, slide: 120 });
+  },
+  // 덩굴이 번짐: 스르륵 (낮게)
+  grow() {
+    noise(0.28, { vol: 0.12, type: 'bandpass', f0: 400, f1: 1200, q: 2, attack: 0.05 });
+    tone(140, 0.25, { type: 'triangle', vol: 0.1, slide: 60 });
+  },
+  // 시한폭탄 숫자가 작을 때: 똑딱
+  tick() {
+    tone(1500, 0.03, { type: 'square', vol: 0.05, lp: 3000 });
+    tone(1100, 0.03, { type: 'square', vol: 0.04, lp: 3000, delay: 0.12 });
+  },
   // 폭탄·망치: 콰광
   bomb() {
     noise(0.75, { vol: 0.5, f0: 3500, f1: 60, send: 0.25 });

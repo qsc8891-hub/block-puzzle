@@ -1,10 +1,12 @@
 // 여러 화면에서 함께 쓰는 창: 레벨 시작, 부스터 사기, 하트 없음, 새 부스터, 광고·결제 자리
 import { text, button, popup, card, toast, UI_COLORS } from './kit.js';
-import { icon } from './icons.js';
+import { icon, GOAL_TEX } from './icons.js';
 import * as E from '../game/economy.js';
 import { Sound } from '../game/sound.js';
 import { Save } from '../save.js';
 
+// 새 장애물 소개 (레벨 isNew)
+const NEW_OBSTACLE = { ice: ['ice2', '얼음'], vine: ['vine', '덩굴'], stone: ['stone', '돌'], timer: ['tbomb', '시한폭탄'] };
 const DIFF = { hard: { label: '어려움', color: 0xff7a45 }, super: { label: '아주 어려움', color: 0xff3d6a } };
 
 function chip(scene, P, x, y, label, color) {
@@ -34,7 +36,8 @@ export function showLevelStart(scene, level, onStart, opts = {}) {
   const giftStr = giftText(gift);
   const tip = level.tip;
   const W = 470;
-  const H = 530 + (d ? 34 : 0) + (tip ? 70 : 0) + (giftStr ? 50 : 0);
+  const fresh = NEW_OBSTACLE[level.isNew];
+  const H = 530 + (d ? 34 : 0) + (tip ? 70 : 0) + (giftStr ? 50 : 0) + (fresh ? 84 : 0);
   const pop = popup(scene, W, H, 1000, { title: `레벨 ${level.id}`, onClose: opts.onCancel || (() => {}) });
   const P = pop.panel;
   let y = -H / 2 + 62;
@@ -50,7 +53,7 @@ export function showLevelStart(scene, level, onStart, opts = {}) {
   for (const [k, n] of goals) {
     if (k === 'score') P.add(text(scene, 0, y, `점수 ${n.toLocaleString()}`, 32, '#ffd76a', { stroke: '#3b1f00', strokeThickness: 5 }));
     else {
-      P.add(scene.add.image(x - 30, y, k === 'gem' ? 'gem' : 'wood').setDisplaySize(56, 56));
+      P.add(scene.add.image(x - 30, y, GOAL_TEX[k]).setDisplaySize(56, 56));
       P.add(text(scene, x + 18, y, `×${n}`, 32, '#ffffff', { ox: 0, stroke: '#070920', strokeThickness: 5 }));
     }
     x += 140;
@@ -58,6 +61,17 @@ export function showLevelStart(scene, level, onStart, opts = {}) {
   y += 62;
   P.add(text(scene, 0, y, `블록 ${level.moves}개 안에`, 21, '#c9d0ff'));
   y += 30;
+  if (fresh) {
+    // 다른 게임처럼: 새 장애물 그림을 크게 보여 주며 소개
+    y += 14;
+    P.add(card(scene, 0, y + 34, 380, 76, 0x3a2a7a));
+    const im = scene.add.image(-130, y + 34, fresh[0]).setDisplaySize(62, 62);
+    P.add(im);
+    scene.tweens.add({ targets: im, angle: { from: -6, to: 6 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    P.add(text(scene, 30, y + 20, '새 장애물!', 20, '#ffd76a'));
+    P.add(text(scene, 30, y + 48, fresh[1], 28, '#ffffff', { stroke: '#070920', strokeThickness: 5 }));
+    y += 84;
+  }
   if (tip) {
     P.add(text(scene, 0, y + 30, tip, 19, '#ffffff', { wrap: 400, weight: 'normal', lineSpacing: 6 }));
     y += 70;

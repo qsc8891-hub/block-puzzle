@@ -1,12 +1,26 @@
 // 게임 규칙 (그림 없이 규칙만). 게임 화면(GameScene)과 자동 플레이 검사(scripts/)가 같은 규칙을 쓴다.
 // 판은 8x8 = 64칸을 한 줄로 펼친 배열. 칸 번호 i = 행 * 8 + 열.
-//   kind: 0 빈칸, 1 블록, 2 나무 상자
+//   kind: 0 빈칸, 1 블록, 2 나무 상자, 3 얼음, 4 덩굴, 5 돌, 6 시한폭탄
 //   color: 블록 색 (1~7)
 //   gem: 1이면 보석이 박힌 칸 (블록이나 나무 상자 안)
+//   hp: 얼음이 몇 겹 남았나 (2겹 → 한 번 지우면 1겹 → 또 지우면 깨짐)
+//   timer: 시한폭탄 숫자 (블록을 하나 놓을 때마다 1씩 줄고, 0이 되면 짐)
+//
+// 장애물 규칙
+//   나무 상자: 줄과 함께 지우면 깨진다
+//   얼음: 줄을 두 번 지워야 깨진다 (처음엔 금만 감)
+//   덩굴: 줄과 함께 지우면 없어진다. 블록을 놓고 아무것도 못 지우면 옆 빈칸으로 한 칸 번진다
+//   돌: 절대 안 깨진다. 블록은 못 놓지만 줄을 채울 땐 찬 칸으로 친다
+//   시한폭탄: 줄과 함께 지우면 없어진다. 숫자가 0이 되기 전에 못 지우면 진다
 
 export const N = 8;
-export const EMPTY = 0, BLOCK = 1, WOOD = 2;
+export const EMPTY = 0, BLOCK = 1, WOOD = 2, ICE = 3, VINE = 4, STONE = 5, TIMER = 6;
 export const COLORS = 7;
+// 장애물 칸 종류 → 목표 이름 (목표가 있는 장애물만)
+export const GOAL_OF = { [WOOD]: 'wood', [ICE]: 'ice', [VINE]: 'vine', [TIMER]: 'timer' };
+export const GOAL_KEYS = ['gem', 'wood', 'ice', 'vine', 'timer'];
+// 시한폭탄 처음 숫자 (레벨에 timer가 없을 때)
+export const TIMER_START = 10;
 
 // 줄을 지웠을 때 점수: 20 × 줄 수 × 줄 수 × (1 + 0.5 × (연속 - 1))
 //   1줄 20, 2줄 80, 3줄 180, 4줄 320. 연속이 붙으면 더 커진다.
@@ -55,8 +69,10 @@ export function loadPieces(json) {
 export const BOMB = { id: 'bomb', cells: [[0, 0]], h: 1, w: 1, bomb: true, color: 0 };
 
 // 레벨 판 글자: . 빈칸 / b 블록 / g 보석 든 블록 / w 나무 상자 / v 보석 든 나무 상자
-export function parseBoard(rows, rng) {
+//              i 얼음(2겹) / n 덩굴 / s 돌 / t 시한폭탄
+export function parseBoard(rows, rng, timerStart = TIMER_START) {
   const kind = new Int8Array(64), color = new Int8Array(64), gem = new Uint8Array(64);
+  const hp = new Uint8Array(64), timer = new Int8Array(64);
   for (let r = 0; r < N; r++) {
     const row = rows?.[r] || '........';
     for (let c = 0; c < N; c++) {
@@ -69,10 +85,45 @@ export function parseBoard(rows, rng) {
       } else if (ch === 'w' || ch === 'v') {
         kind[i] = WOOD;
         gem[i] = ch === 'v' ? 1 : 0;
+      } else if (ch === 'i') {
+        kind[i] = ICE;
+        hp[i] = 2;
+      } else if (ch === 'n') kind[i] = VINE;
+      else if (ch === 's') kind[i] = STONE;
+      else if (ch === 't') {
+        kind[i] = TIMER;
+        timer[i] = timerStart;
       }
     }
   }
-  return { kind, color, gem };
+  return { kind, color, gem, hp, timer };
+}
+
+// 지울 수 있는 칸인가 (빈칸과 돌은 못 지움)
+export const breakable = (k) => k !== EMPTY && k !== STONE;
+
+// 표시(mark)된 칸을 실제로 지운다. 얼음은 한 겹이 남아 있으면 금만 가고 남는다.
+// k, hp는 바꾼다 (hp가 바뀌면 새 배열). 무엇이 지워졌는지 돌려준다.
+function applyMark(k, gem, hp, mark) {
+  const cleared = [], cracked = [];
+  const got = { wood: 0, ice: 0, vine: 0, timer: 0 };
+  let gems = 0, extra = 0, h = hp;
+  for (let i = 0; i < 64; i++) {
+    if (!mark[i]) continue;
+    if (k[i] === ICE && hp && hp[i] > 1) {
+      if (h === hp) h = hp.slice();
+      h[i]--;
+      cracked.push(i);
+      continue;
+    }
+    cleared.push(i);
+    if (mark[i] === 2) extra++;
+    if (gem[i]) gems++;
+    const g = GOAL_OF[k[i]];
+    if (g) got[g]++;
+    k[i] = EMPTY;
+  }
+  return { cleared, cracked, gems, woods: got.wood, got, extra, hp: h };
 }
 
 export function canPlace(kind, piece, r, c) {
@@ -102,62 +153,41 @@ export function expandRockets(k, rocket, mark) {
       again = true;
       const r = Math.floor(i / N), c = i % N;
       for (let b = 0; b < N; b++) {
-        for (const j of [r * N + b, b * N + c]) if (!mark[j] && k[j] !== EMPTY) mark[j] = 2;
+        for (const j of [r * N + b, b * N + c]) if (!mark[j] && breakable(k[j])) mark[j] = 2;
       }
     }
   }
   return fired;
 }
 
-export function simulate(kind, gem, piece, r, c, rocket = null) {
+export function simulate(kind, gem, piece, r, c, rocket = null, hp = null) {
   const k = kind.slice();
+  const mark = new Uint8Array(64);
+  const rows = [], cols = [];
   if (piece.bomb) {
-    const mark = new Uint8Array(64);
     for (let rr = r - 1; rr <= r + 1; rr++)
       for (let cc = c - 1; cc <= c + 1; cc++) {
         if (rr < 0 || cc < 0 || rr >= N || cc >= N) continue;
         const i = rr * N + cc;
-        if (k[i] !== EMPTY) mark[i] = 1;
+        if (breakable(k[i])) mark[i] = 1;
       }
-    const fired = expandRockets(k, rocket, mark);
-    const cleared = [];
-    let gems = 0, woods = 0, extra = 0;
-    for (let i = 0; i < 64; i++) {
-      if (!mark[i]) continue;
-      cleared.push(i);
-      if (mark[i] === 2) extra++;
-      if (gem[i]) gems++;
-      if (k[i] === WOOD) woods++;
-      k[i] = EMPTY;
+  } else {
+    for (const [dr, dc] of piece.cells) k[(r + dr) * N + c + dc] = BLOCK;
+    for (let a = 0; a < N; a++) {
+      let fr = true, fc = true;
+      for (let b = 0; b < N; b++) {
+        if (k[a * N + b] === EMPTY) fr = false;
+        if (k[b * N + a] === EMPTY) fc = false;
+      }
+      if (fr) rows.push(a);
+      if (fc) cols.push(a);
     }
-    return { k, rows: [], cols: [], cleared, gems, woods, lines: 0, fired, extra };
+    for (const rr of rows) for (let b = 0; b < N; b++) if (k[rr * N + b] !== STONE) mark[rr * N + b] = 1;
+    for (const cc of cols) for (let b = 0; b < N; b++) if (k[b * N + cc] !== STONE) mark[b * N + cc] = 1;
   }
-  for (const [dr, dc] of piece.cells) k[(r + dr) * N + c + dc] = BLOCK;
-  const rows = [], cols = [];
-  for (let a = 0; a < N; a++) {
-    let fr = true, fc = true;
-    for (let b = 0; b < N; b++) {
-      if (k[a * N + b] === EMPTY) fr = false;
-      if (k[b * N + a] === EMPTY) fc = false;
-    }
-    if (fr) rows.push(a);
-    if (fc) cols.push(a);
-  }
-  const mark = new Uint8Array(64);
-  for (const rr of rows) for (let b = 0; b < N; b++) mark[rr * N + b] = 1;
-  for (const cc of cols) for (let b = 0; b < N; b++) mark[b * N + cc] = 1;
   const fired = expandRockets(k, rocket, mark);
-  const cleared = [];
-  let gems = 0, woods = 0, extra = 0;
-  for (let i = 0; i < 64; i++) {
-    if (!mark[i]) continue;
-    cleared.push(i);
-    if (mark[i] === 2) extra++;
-    if (gem[i]) gems++;
-    if (k[i] === WOOD) woods++;
-    k[i] = EMPTY;
-  }
-  return { k, rows, cols, cleared, gems, woods, lines: rows.length + cols.length, fired, extra };
+  const m = applyMark(k, gem, hp, mark);
+  return { k, rows, cols, lines: rows.length + cols.length, fired, ...m };
 }
 
 // ---------- 한 판 ----------
@@ -169,10 +199,14 @@ export class PuzzleGame {
     this.classic = !level;
     this.level = level;
     this.rng = new Rng(level ? level.seed : seed);
-    const b = parseBoard(level?.board, this.rng);
+    const b = parseBoard(level?.board, this.rng, level?.timer ?? TIMER_START);
     this.kind = b.kind;
     this.color = b.color;
     this.gem = b.gem;
+    this.hp = b.hp;
+    this.timer = b.timer;
+    // 덩굴이 어디로 번질지 (블록 순서와 따로 굴려서, 덩굴이 있어도 블록 순서는 같게)
+    this.vrng = new Rng(((level ? level.seed : seed) * 7 + 3) >>> 0);
     this.rocket = new Uint8Array(64);
     this.undoState = null;
     this.movesLeft = level ? level.moves : Infinity;
@@ -186,7 +220,7 @@ export class PuzzleGame {
     this.placedCount = 0;
     this.continues = 0;
     this.status = 'play'; // play / won / lost
-    this.reason = null; // 졌을 때: moves(블록을 다 씀) / space(놓을 곳 없음)
+    this.reason = null; // 졌을 때: moves(블록을 다 씀) / space(놓을 곳 없음) / timer(시한폭탄이 터짐)
     this.tray = [null, null, null];
     this.firstQueue = [...(level?.firstPieces || [])];
     this.deal();
@@ -243,7 +277,7 @@ export class PuzzleGame {
   }
 
   preview(piece, r, c) {
-    return simulate(this.kind, this.gem, piece, r, c, this.rocket);
+    return simulate(this.kind, this.gem, piece, r, c, this.rocket, this.hp);
   }
 
   goalsDone() {
@@ -255,9 +289,74 @@ export class PuzzleGame {
     return true;
   }
 
-  addCollected(gems, woods) {
-    if (this.goals.gem) this.goals.gem.got = Math.min(this.goals.gem.need, this.goals.gem.got + gems);
-    if (this.goals.wood) this.goals.wood.got = Math.min(this.goals.wood.need, this.goals.wood.got + woods);
+  // got: { wood, ice, vine, timer } 이번에 없앤 장애물 수
+  addCollected(gems, got = {}) {
+    const add = { gem: gems, ...got };
+    for (const k of GOAL_KEYS) {
+      const g = this.goals[k];
+      if (g && add[k]) g.got = Math.min(g.need, g.got + add[k]);
+    }
+  }
+
+  // 지워진 칸 정리 (보석·로켓·얼음·폭탄 숫자 지우기)
+  wipe(list) {
+    for (const i of list) {
+      this.gem[i] = 0;
+      this.color[i] = 0;
+      this.rocket[i] = 0;
+      this.hp[i] = 0;
+      this.timer[i] = 0;
+    }
+  }
+
+  // 지우기 전 칸 정보 (연출용)
+  cellInfo(i, extra = false) {
+    return { i, kind: this.kind[i], color: this.color[i], gem: this.gem[i] === 1, rocket: this.rocket[i] === 1, extra };
+  }
+
+  // 덩굴 번지기: 덩굴 하나가 옆 빈칸(위아래왼오른쪽)으로 한 칸. 번진 칸 번호 또는 -1
+  spreadVine() {
+    const cand = [];
+    for (let i = 0; i < 64; i++) {
+      if (this.kind[i] !== VINE) continue;
+      const r = Math.floor(i / N), c = i % N;
+      if (r > 0 && !this.kind[i - N]) cand.push(i - N);
+      if (r < N - 1 && !this.kind[i + N]) cand.push(i + N);
+      if (c > 0 && !this.kind[i - 1]) cand.push(i - 1);
+      if (c < N - 1 && !this.kind[i + 1]) cand.push(i + 1);
+    }
+    // 그 칸을 채워서 줄이 꽉 차 버리는 곳으로는 안 번진다
+    const full = (j) => {
+      const r = Math.floor(j / N), c = j % N;
+      let fr = true, fc = true;
+      for (let b = 0; b < N; b++) {
+        if (r * N + b !== j && !this.kind[r * N + b]) fr = false;
+        if (b * N + c !== j && !this.kind[b * N + c]) fc = false;
+      }
+      return fr || fc;
+    };
+    const ok = [...new Set(cand)].filter((j) => !full(j));
+    if (!ok.length) return -1;
+    const j = ok[this.vrng.int(ok.length)];
+    this.kind[j] = VINE;
+    return j;
+  }
+
+  // 시한폭탄 숫자 줄이기. 0이 된 폭탄 칸 번호 목록
+  tickTimers() {
+    const boom = [];
+    for (let i = 0; i < 64; i++) {
+      if (this.kind[i] !== TIMER) continue;
+      this.timer[i]--;
+      if (this.timer[i] <= 0) boom.push(i);
+    }
+    return boom;
+  }
+
+  count(kind) {
+    let n = 0;
+    for (let i = 0; i < 64; i++) if (this.kind[i] === kind) n++;
+    return n;
   }
 
   // 블록 놓기. 놓을 수 없으면 null. 결과에 화면 연출에 필요한 것을 모두 담아 돌려준다.
@@ -265,24 +364,17 @@ export class PuzzleGame {
     const piece = this.tray[slot];
     if (this.status !== 'play' || !piece || !this.canPlace(piece, r, c)) return null;
     this.undoState = this.snapshot();
-    const sim = simulate(this.kind, this.gem, piece, r, c, this.rocket);
+    const sim = simulate(this.kind, this.gem, piece, r, c, this.rocket, this.hp);
     const placed = piece.bomb ? [r * N + c] : piece.cells.map(([dr, dc]) => (r + dr) * N + c + dc);
     // 지워지기 전 칸 정보 (연출용)
-    const clearedInfo = sim.cleared.map((i) => ({
-      i,
-      kind: placed.includes(i) && !piece.bomb ? BLOCK : this.kind[i],
-      color: placed.includes(i) && !piece.bomb ? piece.color : this.color[i],
-      gem: this.gem[i] === 1,
-      rocket: this.rocket[i] === 1,
-      extra: false,
-    }));
+    const clearedInfo = sim.cleared.map((i) => {
+      const own = placed.includes(i) && !piece.bomb;
+      return { ...this.cellInfo(i), kind: own ? BLOCK : this.kind[i], color: own ? piece.color : this.color[i] };
+    });
     // 판 바꾸기
     if (!piece.bomb) for (const i of placed) this.color[i] = piece.color;
-    for (const i of sim.cleared) {
-      this.gem[i] = 0;
-      this.color[i] = 0;
-      this.rocket[i] = 0;
-    }
+    this.hp = sim.hp;
+    this.wipe(sim.cleared);
     this.kind = sim.k;
     this.tray[slot] = null;
 
@@ -304,7 +396,14 @@ export class PuzzleGame {
     }
     points += sim.extra * SCORE.perRocketCell;
     this.score += points;
-    this.addCollected(sim.gems, sim.woods);
+    this.addCollected(sim.gems, sim.got);
+
+    // 덩굴: 아무것도 못 지운 수면 한 칸 번진다
+    let spread = -1;
+    if (!sim.cleared.length && !sim.cracked.length && !this.goalsDone()) spread = this.spreadVine();
+    // 시한폭탄: 블록을 하나 놓을 때마다 1씩 줄어든다
+    let boom = [];
+    if (!piece.bomb && !this.goalsDone()) boom = this.tickTimers();
 
     // 한 번에 3줄 이상 → 방금 비운 칸에 폭탄 블록
     let bomb = false;
@@ -315,12 +414,16 @@ export class PuzzleGame {
 
     let dealt = false;
     if (this.tray.every((p) => !p) && !this.goalsDone()) dealt = this.deal();
+    if (boom.length) {
+      this.status = 'lost';
+      this.reason = 'timer';
+    }
     this.checkEnd();
     return {
       piece, slot, r, c, placed,
-      cleared: clearedInfo, rows: sim.rows, cols: sim.cols, lines: sim.lines,
-      gems: sim.gems, woods: sim.woods, points, streak: this.streak, bomb, dealt,
-      fired: sim.fired,
+      cleared: clearedInfo, cracked: sim.cracked, rows: sim.rows, cols: sim.cols, lines: sim.lines,
+      gems: sim.gems, woods: sim.woods, got: sim.got, points, streak: this.streak, bomb, dealt,
+      fired: sim.fired, spread, boom,
       status: this.status, reason: this.reason,
     };
   }
@@ -348,6 +451,7 @@ export class PuzzleGame {
   snapshot() {
     return {
       kind: this.kind.slice(), color: this.color.slice(), gem: this.gem.slice(), rocket: this.rocket.slice(),
+      hp: this.hp.slice(), timer: this.timer.slice(), vrngS: this.vrng.s,
       movesLeft: this.movesLeft, goals: JSON.parse(JSON.stringify(this.goals)),
       score: this.score, streak: this.streak, miss: this.miss, placedCount: this.placedCount,
       tray: [...this.tray], rngS: this.rng.s, firstQueue: [...this.firstQueue],
@@ -356,10 +460,11 @@ export class PuzzleGame {
 
   applySnap(s) {
     Object.assign(this, {
-      kind: s.kind, color: s.color, gem: s.gem, rocket: s.rocket, movesLeft: s.movesLeft, goals: s.goals,
+      kind: s.kind, color: s.color, gem: s.gem, rocket: s.rocket, hp: s.hp, timer: s.timer, movesLeft: s.movesLeft, goals: s.goals,
       score: s.score, streak: s.streak, miss: s.miss, placedCount: s.placedCount, tray: s.tray, firstQueue: s.firstQueue,
     });
     this.rng.s = s.rngS;
+    this.vrng.s = s.vrngS;
   }
 
   // 되돌리기: 마지막으로 놓기 전으로. 할 수 없으면 false.
@@ -375,26 +480,20 @@ export class PuzzleGame {
   clearCells(list) {
     if (this.status !== 'play') return null;
     const mark = new Uint8Array(64);
-    for (const i of list) if (this.kind[i] !== EMPTY) mark[i] = 1;
+    for (const i of list) if (breakable(this.kind[i])) mark[i] = 1;
     if (!mark.some(Boolean)) return null;
     const fired = expandRockets(this.kind, this.rocket, mark);
-    const cleared = [];
-    let gems = 0, woods = 0;
-    for (let i = 0; i < 64; i++) {
-      if (!mark[i]) continue;
-      cleared.push({ i, kind: this.kind[i], color: this.color[i], gem: this.gem[i] === 1, rocket: this.rocket[i] === 1, extra: mark[i] === 2 });
-      if (this.gem[i]) gems++;
-      if (this.kind[i] === WOOD) woods++;
-      this.kind[i] = EMPTY;
-      this.gem[i] = 0;
-      this.color[i] = 0;
-      this.rocket[i] = 0;
-    }
-    this.addCollected(gems, woods);
+    const info = [];
+    for (let i = 0; i < 64; i++) if (mark[i]) info.push(this.cellInfo(i, mark[i] === 2));
+    const m = applyMark(this.kind, this.gem, this.hp, mark);
+    this.hp = m.hp;
+    const cleared = info.filter((x) => m.cleared.includes(x.i));
+    this.wipe(m.cleared);
+    this.addCollected(m.gems, m.got);
     this.score += cleared.length * SCORE.perCell;
     this.undoState = null;
     this.checkEnd();
-    return { cleared, fired, gems, woods, status: this.status, reason: this.reason };
+    return { cleared, cracked: m.cracked, fired, gems: m.gems, woods: m.woods, got: m.got, status: this.status, reason: this.reason };
   }
 
   hammer(i) {
@@ -473,24 +572,21 @@ export class PuzzleGame {
     for (let r = 0; r <= N - 3; r++)
       for (let c = 0; c <= N - 3; c++) {
         let n = 0;
-        for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (this.kind[(r + a) * N + c + b]) n++;
+        for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (breakable(this.kind[(r + a) * N + c + b])) n++;
         if (n > best) [best, br, bc] = [n, r, c];
       }
-    const cleared = [];
-    let gems = 0, woods = 0;
-    for (let a = 0; a < 3; a++)
-      for (let b = 0; b < 3; b++) {
-        const i = (br + a) * N + bc + b;
-        if (!this.kind[i]) continue;
-        cleared.push({ i, kind: this.kind[i], color: this.color[i], gem: this.gem[i] === 1, rocket: false });
-        if (this.gem[i]) gems++;
-        if (this.kind[i] === WOOD) woods++;
-        this.kind[i] = EMPTY;
-        this.gem[i] = 0;
-        this.color[i] = 0;
-        this.rocket[i] = 0;
-      }
-    this.addCollected(gems, woods);
+    const mark = new Uint8Array(64);
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (breakable(this.kind[(br + a) * N + bc + b])) mark[(br + a) * N + bc + b] = 1;
+    const info = [];
+    for (let i = 0; i < 64; i++) if (mark[i]) info.push(this.cellInfo(i));
+    const m = applyMark(this.kind, this.gem, this.hp, mark);
+    this.hp = m.hp;
+    const cleared = info.filter((x) => m.cleared.includes(x.i));
+    this.wipe(m.cleared);
+    this.addCollected(m.gems, m.got);
+    const { gems, woods } = m;
+    // 시한폭탄으로 졌으면 남은 폭탄 숫자를 늘려 준다
+    if (reason === 'timer') for (let i = 0; i < 64; i++) if (this.kind[i] === TIMER) this.timer[i] = Math.max(this.timer[i], 0) + addMoves;
     let dealt = false;
     const left = this.tray.filter(Boolean);
     if (!left.length || !left.some((p) => fitsAnywhere(this.kind, p))) {
@@ -498,7 +594,7 @@ export class PuzzleGame {
       dealt = this.deal();
     }
     this.checkEnd();
-    return { cleared, gems, woods, dealt, status: this.status, reason: this.reason };
+    return { cleared, cracked: m.cracked, gems, woods, got: m.got, dealt, status: this.status, reason: this.reason };
   }
 
   emptyCells() {

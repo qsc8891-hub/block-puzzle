@@ -1,14 +1,14 @@
 // 게임 판 화면 (레벨 모드 / 클래식 모드). 규칙은 game/engine.js, 여기는 보여주기와 손맛.
 import Phaser from 'phaser';
 import { W, setupCamera, ZOOM } from '../view.js';
-import { PuzzleGame, N, BLOCK, WOOD, loadPieces } from '../game/engine.js';
+import { PuzzleGame, N, BLOCK, WOOD, ICE, VINE, STONE, TIMER, GOAL_OF, GOAL_KEYS, loadPieces } from '../game/engine.js';
 import piecesJson from '../../data/pieces.json';
 import levelsJson from '../../data/levels.json';
 import { makeTextures, img, text, button, iconButton, popup, roundRect, card, toast, CELL, BLOCK_COLORS, UI_COLORS, skyBackground, paintedAt } from '../ui/kit.js';
 import { lin, rrect, fill, stroke } from '../ui/paint.js';
 import { Fx } from '../ui/fx.js';
 import { Music } from '../game/music.js';
-import { icon } from '../ui/icons.js';
+import { icon, GOAL_TEX } from '../ui/icons.js';
 import { showLevelStart, showBuyBooster, showHearts, showNewBoosters, fakeAd, showReward } from '../ui/dialogs.js';
 import { Sound, buzz } from '../game/sound.js';
 import { applyTheme } from '../game/theme.js';
@@ -73,7 +73,7 @@ export class GameScene extends Phaser.Scene {
     this.busy = true;
     this.sprites = new Array(64).fill(null);
     this.trayViews = [null, null, null];
-    this.shown = { gem: 0, wood: 0 };
+    this.shown = Object.fromEntries(GOAL_KEYS.map((k) => [k, 0]));
     this.shownScore = 0;
     this.tinted = [];
 
@@ -211,11 +211,15 @@ export class GameScene extends Phaser.Scene {
 
   // 되돌리기 뒤: 판 그림을 처음부터 다시
   rebuildBoard() {
-    for (const s of this.sprites) if (s) for (const o of [s.base, s.gem, s.rk]) o?.destroy();
+    for (const s of this.sprites) if (s) this.dropSprite(s);
     this.sprites = new Array(64).fill(null);
     for (let i = 0; i < 64; i++) if (this.pg.kind[i]) this.makeCell(i, true);
-    if (this.pg.goals.gem) this.shown.gem = this.pg.goals.gem.got;
-    if (this.pg.goals.wood) this.shown.wood = this.pg.goals.wood.got;
+    for (const k of GOAL_KEYS) if (this.pg.goals[k]) this.shown[k] = this.pg.goals[k].got;
+  }
+
+  dropSprite(s) {
+    s.beat?.stop();
+    for (const o of [s.base, s.gem, s.rk, s.num]) o?.destroy();
   }
 
   // 망치 / 한 줄 지우기: 판에서 칸이나 줄을 고른다
@@ -338,6 +342,7 @@ export class GameScene extends Phaser.Scene {
   popCleared(res) {
     this.fireRockets(res.fired);
     res.cleared.forEach((info, k) => this.time.delayedCall(k * 22, () => this.popCell(info, k)));
+    this.crackIce(res.cracked);
     this.refreshHud();
     this.time.delayedCall(res.cleared.length * 22 + 300, () => {
       this.markFit();
@@ -413,19 +418,44 @@ export class GameScene extends Phaser.Scene {
   makeCell(i, pop) {
     const r = Math.floor(i / N), c = i % N;
     const kind = this.pg.kind[i];
-    const key = kind === WOOD ? 'wood' : 'blk' + (this.pg.color[i] || 1);
+    const key = this.cellKey(i);
     const base = img(this, cx(c), cy(r), key, CELL - 2).setDepth(2);
     const gem = this.pg.gem[i] ? img(this, cx(c), cy(r), 'gem', CELL * 0.72).setDepth(2.5) : null;
     const rk = this.pg.rocket[i] ? icon(this, cx(c), cy(r), 'rocket', CELL * 0.82).setDepth(2.6) : null;
     if (rk) this.tweens.add({ targets: rk, angle: { from: -8, to: 8 }, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    this.sprites[i] = { base, gem, key, rk };
+    // 시한폭탄 숫자
+    const num = kind === TIMER ? text(this, cx(c), cy(r) + 3, String(this.pg.timer[i]), 26, '#ffffff', { stroke: '#3a0010', strokeThickness: 5 }).setDepth(2.7) : null;
+    this.sprites[i] = { base, gem, key, rk, num };
+    if (num) this.paintTimer(i);
     if (pop) {
-      for (const o of [base, gem, rk].filter(Boolean)) {
+      for (const o of [base, gem, rk, num].filter(Boolean)) {
         const s = o.scaleX;
         o.setScale(s * 0.7);
         this.tweens.add({ targets: o, scale: s, duration: 220, ease: 'Back.Out' });
       }
     }
+  }
+
+  // 칸 그림 이름 (블록 색 / 장애물)
+  cellKey(i) {
+    const k = this.pg.kind[i];
+    if (k === WOOD) return 'wood';
+    if (k === ICE) return this.pg.hp[i] > 1 ? 'ice2' : 'ice1';
+    if (k === VINE) return 'vine';
+    if (k === STONE) return 'stone';
+    if (k === TIMER) return 'tbomb';
+    return 'blk' + (this.pg.color[i] || 1);
+  }
+
+  // 시한폭탄 숫자 다시 쓰기. 3 이하면 빨갛게 두근두근
+  paintTimer(i) {
+    const s = this.sprites[i];
+    if (!s?.num) return;
+    const t = this.pg.timer[i];
+    s.num.setText(String(Math.max(0, t)));
+    const low = t <= 3;
+    s.num.setColor(low ? '#ffe27a' : '#ffffff');
+    if (low && !s.beat) s.beat = this.tweens.add({ targets: [s.base, s.num], scale: '*=1.12', duration: 260, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
   }
 
   buildHud() {
@@ -468,7 +498,7 @@ export class GameScene extends Phaser.Scene {
         const label = text(this, 270, 156, '', 20).setDepth(D + 1);
         this.goalViews.score = { bar, label };
       } else {
-        const icon = img(this, x - 26, 140, k === 'gem' ? 'gem' : 'wood', 42).setDepth(D);
+        const icon = img(this, x - 26, 140, GOAL_TEX[k], 42).setDepth(D);
         const label = text(this, x + 20, 141, '0', 30, '#ffffff', { ox: 0 }).setDepth(D);
         const check = text(this, x + 22, 141, '✓', 34, '#5df29a', { ox: 0 }).setDepth(D).setVisible(false);
         this.goalViews[k] = { icon, label, check, baseScale: icon.scaleX };
@@ -490,7 +520,7 @@ export class GameScene extends Phaser.Scene {
         this.movesPulse = null;
         this.movesText.setScale(1);
       }
-      for (const k of ['gem', 'wood']) {
+      for (const k of GOAL_KEYS) {
         const v = this.goalViews[k];
         if (!v) continue;
         const left = pg.goals[k].need - this.shown[k];
@@ -673,14 +703,16 @@ export class GameScene extends Phaser.Scene {
   // 지워질 줄 미리 보여주기: 그 줄 블록을 들고 있는 블록 색으로 바꾸고 빛나게
   showPreview(piece, r, c) {
     const sim = this.pg.preview(piece, r, c);
-    if (!sim.cleared.length) return;
+    if (!sim.cleared.length && !sim.cracked.length) return;
+    this.hl.fillStyle(0xbfefff, 0.22);
+    for (const i of sim.cracked) this.hl.fillRoundedRect(cx(i % N) - CELL / 2 + 2, cy(Math.floor(i / N)) - CELL / 2 + 2, CELL - 4, CELL - 4, 10);
     const key = piece.bomb ? null : 'blk' + piece.color;
     this.hl.fillStyle(0xffffff, 0.16);
     for (const i of sim.cleared) {
       const rr = Math.floor(i / N), cc = i % N;
       this.hl.fillRoundedRect(cx(cc) - CELL / 2 + 2, cy(rr) - CELL / 2 + 2, CELL - 4, CELL - 4, 10);
       const s = this.sprites[i];
-      if (s && key && s.key !== 'wood') {
+      if (s && key && s.key.startsWith('blk')) {
         s.base.setTexture(key);
         this.tinted.push(i);
       }
@@ -793,13 +825,17 @@ export class GameScene extends Phaser.Scene {
     }
     this.fireRockets(res.fired);
     cleared.forEach((info, k) => this.time.delayedCall(k * step, () => this.popCell(info, k, res.lines >= 2)));
+    this.crackIce(res.cracked, step * 2);
+    this.afterObstacles(res, cleared.length * step + 120);
     if (res.points > res.piece.cells.length) {
       const pr = Math.floor(cleared[0]?.i / N) || res.r;
       this.floatText(BOARD_CX, cy(Math.min(7, Math.max(0, pr))) - 10, `+${res.points}`, 30, '#ffe27a');
     }
     this.setGlow(this.pg.streak);
     this.refreshHud();
-    const wait = cleared.length ? cleared.length * step + 260 : 90;
+    let wait = cleared.length ? cleared.length * step + 260 : 90;
+    if (res.spread >= 0) wait = Math.max(wait, 520);
+    if (res.boom?.length) wait += 700;
     this.time.delayedCall(wait, () => {
       if (res.bomb) {
         this.showTraySlot(res.slot, true);
@@ -832,11 +868,24 @@ export class GameScene extends Phaser.Scene {
     const s = this.sprites[i];
     this.sprites[i] = null;
     const x = cx(i % N), y = cy(Math.floor(i / N));
-    if (info.kind === WOOD) {
-      Sound.wood();
-      this.fx.wood(x, y, CELL);
-      this.shown.wood++;
-      const v = this.goalViews?.wood;
+    const goal = GOAL_OF[info.kind];
+    if (goal) {
+      if (info.kind === WOOD) {
+        Sound.wood();
+        this.fx.wood(x, y, CELL);
+      } else if (info.kind === ICE) {
+        Sound.iceBreak();
+        this.fx.ice(x, y, CELL);
+      } else if (info.kind === VINE) {
+        Sound.vine();
+        this.fx.leaf(x, y, CELL);
+      } else {
+        Sound.wood();
+        this.fx.shock(x, y, CELL * 0.6, false);
+        this.fx.pop(x, y, 1, CELL);
+      }
+      this.shown[goal]++;
+      const v = this.goalViews?.[goal];
       if (v) this.punch(v.icon, v.baseScale);
       this.refreshHud();
     } else {
@@ -845,8 +894,10 @@ export class GameScene extends Phaser.Scene {
     }
     if (info.gem) this.flyGem(x, y);
     if (!s) return;
+    s.beat?.stop();
     if (s.gem) s.gem.destroy();
     if (s.rk) s.rk.destroy();
+    if (s.num) s.num.destroy();
     // 통통하게 부풀었다가 빙글 돌며 쏙 사라짐
     const b = s.base.setDepth(18);
     const sc = b.scaleX;
@@ -858,6 +909,58 @@ export class GameScene extends Phaser.Scene {
       ],
       onComplete: () => b.destroy(),
     });
+  }
+
+  // 얼음에 금이 감 (두꺼운 얼음 → 금 간 얼음)
+  crackIce(list, delay = 0) {
+    if (!list?.length) return;
+    this.time.delayedCall(delay, () => {
+      Sound.iceCrack();
+      for (const i of list) {
+        const s = this.sprites[i];
+        const x = cx(i % N), y = cy(Math.floor(i / N));
+        this.fx.ice(x, y, CELL, true);
+        if (!s) continue;
+        s.key = this.cellKey(i);
+        s.base.setTexture(s.key);
+        this.punch(s.base, s.base.scaleX);
+      }
+    });
+  }
+
+  // 블록을 놓은 뒤: 덩굴이 번지고, 시한폭탄 숫자가 줄고, 0이 되면 펑
+  afterObstacles(res, delay) {
+    if (res.spread >= 0) {
+      this.time.delayedCall(delay + 80, () => {
+        const j = res.spread;
+        // 옆 덩굴에서 자라 나오듯
+        this.makeCell(j, true);
+        Sound.grow();
+        this.fx.leaf(cx(j % N), cy(Math.floor(j / N)), CELL, true);
+        this.floatText(cx(j % N), cy(Math.floor(j / N)) - 30, '덩굴이 번졌어요', 18, '#b8ff8a');
+      });
+    }
+    let low = false;
+    for (let i = 0; i < 64; i++) {
+      if (this.pg.kind[i] !== TIMER || !this.sprites[i]) continue;
+      this.paintTimer(i);
+      if (this.pg.timer[i] <= 3) low = true;
+      if (!this.sprites[i].beat) this.punch(this.sprites[i].num, this.sprites[i].num.scaleX);
+    }
+    if (low && !res.boom?.length) Sound.tick();
+    if (res.boom?.length) {
+      this.time.delayedCall(delay + 200, () => {
+        for (const i of res.boom) {
+          const x = cx(i % N), y = cy(Math.floor(i / N));
+          this.fx.shock(x, y, CELL, true);
+          this.fx.puff('fx_glow1', x, y, CELL, CELL * 3, 500);
+        }
+        Sound.bomb();
+        buzz(60);
+        this.cameras.main.shake(300, 0.014);
+        this.flashScreen(0.5);
+      });
+    }
   }
 
   flyGem(x, y) {
@@ -944,7 +1047,7 @@ export class GameScene extends Phaser.Scene {
     for (const [k, n] of goals) {
       if (k === 'score') c.add(text(this, 0, 24, `점수 ${n.toLocaleString()}`, 30));
       else {
-        c.add(img(this, x - 26, 26, k === 'gem' ? 'gem' : 'wood', 50));
+        c.add(img(this, x - 26, 26, GOAL_TEX[k], 50));
         c.add(text(this, x + 14, 27, `×${n}`, 30, '#ffffff', { ox: 0 }));
       }
       x += 130;
@@ -1093,20 +1196,20 @@ export class GameScene extends Phaser.Scene {
       P.add(text(this, 0, -200, this.pg.score.toLocaleString(), 56, '#ffe27a', { stroke: '#3b1f00', strokeThickness: 8 }));
       P.add(text(this, 0, -146, this.pg.score >= Save.data.classicBest ? '최고 점수!' : `최고 ${Save.data.classicBest.toLocaleString()}`, 22, '#ffd76a'));
     } else {
-      P.add(text(this, 0, -214, reason === 'moves' ? '블록을 다 썼어요' : '놓을 곳이 없어요', 30));
+      P.add(text(this, 0, -214, reason === 'moves' ? '블록을 다 썼어요' : reason === 'timer' ? '시한폭탄이 터졌어요' : '놓을 곳이 없어요', 30));
       const left = Object.entries(this.pg.goals).filter(([k, v]) => (k === 'score' ? this.pg.score < v.need : v.got < v.need));
       P.add(card(this, 0, -146, 360, 80, 0x1b2150));
       let x = -((left.length - 1) * 140) / 2;
       for (const [k, v] of left) {
         if (k === 'score') P.add(text(this, 0, -146, `점수 ${(v.need - this.pg.score).toLocaleString()} 남음`, 26, '#ffd76a'));
         else {
-          P.add(img(this, x - 34, -146, k === 'gem' ? 'gem' : 'wood', 50));
+          P.add(img(this, x - 34, -146, GOAL_TEX[k], 50));
           P.add(text(this, x - 4, -145, `${v.need - v.got}개 남음`, 22, '#ffffff', { ox: 0 }));
         }
         x += 140;
       }
     }
-    const what = classic || reason === 'space' ? '판 일부를 비워 줘요' : `블록 +${E.ECO.continue.addMoves}개`;
+    const what = classic || reason === 'space' ? '판 일부를 비워 줘요' : reason === 'timer' ? `폭탄 숫자 +${E.ECO.continue.addMoves}` : `블록 +${E.ECO.continue.addMoves}개`;
     P.add(text(this, 0, -76, `이어하면 ${what}`, 19, '#c9d0ff', { weight: 'normal' }));
     let y = -10;
     if (cost) {
@@ -1190,6 +1293,8 @@ export class GameScene extends Phaser.Scene {
     Sound.bomb();
     this.cameras.main.shake(200, 0.008);
     res.cleared.forEach((info, k) => this.time.delayedCall(k * 30, () => this.popCell(info)));
+    this.crackIce(res.cracked);
+    for (let i = 0; i < 64; i++) if (this.pg.kind[i] === TIMER) this.paintTimer(i);
     this.refreshHud();
     this.time.delayedCall(res.cleared.length * 30 + 300, () => {
       if (res.dealt) this.showTray(true);

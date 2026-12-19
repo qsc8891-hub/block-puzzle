@@ -121,6 +121,33 @@ export function makeFxArt(scene) {
     circle(ctx, 32, 32, 30);
     fill(ctx, rad(ctx, 30, 28, 0, 32, ['rgba(255,255,255,0.85)', 'rgba(220,235,255,0.5)', 'rgba(200,220,255,0)']));
   });
+  // 얼음 조각 (뾰족한 삼각 유리)
+  canvasTex(scene, 'fx_ice', 22, 22, (ctx) => {
+    const p = () => {
+      ctx.beginPath();
+      ctx.moveTo(11, 1);
+      ctx.lineTo(20, 17);
+      ctx.lineTo(5, 21);
+      ctx.closePath();
+    };
+    p();
+    stroke(ctx, '#3a8ec8', 2);
+    p();
+    fill(ctx, lin(ctx, 0, 0, 0, 22, ['#ffffff', '#bfeeff', '#7cc8f0']));
+  });
+  // 잎사귀 조각
+  canvasTex(scene, 'fx_leaf', 22, 22, (ctx) => {
+    const p = () => {
+      ctx.beginPath();
+      ctx.moveTo(11, 1);
+      ctx.quadraticCurveTo(21, 11, 11, 21);
+      ctx.quadraticCurveTo(1, 11, 11, 1);
+    };
+    p();
+    stroke(ctx, '#1a5a12', 2);
+    p();
+    fill(ctx, lin(ctx, 0, 0, 0, 22, ['#c8ff7a', '#5ccf3a', '#2f9a24']));
+  });
 }
 
 export class Fx {
@@ -140,6 +167,16 @@ export class Fx {
       scale: { start: 1 / Z, end: 0.5 / Z }, rotate: { onEmit: () => Phaser.Math.Between(0, 360), onUpdate: (p, k, t, v) => v + 9 },
       alpha: { start: 1, end: 0, ease: 'Quad.In' }, gravityY: 1100, emitting: false,
     }).setDepth(depth + 1));
+    this.iceChips = scene.add.particles(0, 0, 'fx_ice', {
+      speed: { min: 160, max: 420 }, angle: { min: 0, max: 360 }, lifespan: { min: 450, max: 800 },
+      scale: { start: 1 / Z, end: 0.4 / Z }, rotate: { onEmit: () => Phaser.Math.Between(0, 360), onUpdate: (p, k, t, v) => v + 8 },
+      alpha: { start: 1, end: 0, ease: 'Quad.In' }, gravityY: 1000, emitting: false,
+    }).setDepth(depth + 1);
+    this.leaves = scene.add.particles(0, 0, 'fx_leaf', {
+      speed: { min: 80, max: 260 }, angle: { min: 0, max: 360 }, lifespan: { min: 600, max: 1000 },
+      scale: { start: 1 / Z, end: 0.5 / Z }, rotate: { onEmit: () => Phaser.Math.Between(0, 360), onUpdate: (p, k, t, v) => v + 4 },
+      alpha: { start: 1, end: 0, ease: 'Quad.In' }, gravityY: 500, emitting: false,
+    }).setDepth(depth + 1);
     this.smoke = scene.add.particles(0, 0, 'fx_smoke', {
       speed: { min: 20, max: 90 }, angle: { min: 0, max: 360 }, lifespan: { min: 500, max: 900 },
       scale: { start: 0.4 / Z, end: 1.3 / Z }, alpha: { start: 0.75, end: 0 }, gravityY: -40, emitting: false,
@@ -182,6 +219,19 @@ export class Fx {
     this.puff('fx_ring', x, y, cell * 0.3, cell * 1.6, 320, { alpha: 0.9, depth: 1 });
     this.shardEmitter(color).explode(big ? 8 : 5, x, y);
     this.twinkle.explode(big ? 4 : 2, x, y);
+  }
+
+  // 얼음: 금 갈 때(crack)는 조금, 깨질 때는 와르르
+  ice(x, y, cell, crack = false) {
+    this.puff('fx_flash', x, y, cell * 0.95, cell * (crack ? 1.1 : 1.4), 200, { alpha: crack ? 0.6 : 0.9, depth: 2 });
+    this.iceChips.explode(crack ? 4 : 10, x, y);
+    this.twinkle.explode(crack ? 1 : 4, x, y);
+  }
+
+  // 덩굴: 잎이 흩날림. grow = 번질 때 (잎이 조금 튐)
+  leaf(x, y, cell, grow = false) {
+    if (!grow) this.puff('fx_flash', x, y, cell * 0.95, cell * 1.3, 180, { alpha: 0.7, depth: 2 });
+    this.leaves.explode(grow ? 3 : 7, x, y);
   }
 
   wood(x, y, cell) {

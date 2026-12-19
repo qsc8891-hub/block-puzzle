@@ -1,6 +1,6 @@
 // 자동 플레이 (레벨 난이도 재기용). 손에 든 블록 3개를 놓는 순서와 자리를 함께 따져 본다(빔 탐색).
 // 사람처럼 가끔 덜 좋은 수를 두도록 noise(흔들림)를 준다: 0 = 늘 가장 좋은 수, 클수록 서툰 사람.
-import { N, EMPTY, simulate, canPlace, fitsAnywhere } from './engine.js';
+import { N, EMPTY, TIMER, VINE, simulate, canPlace, fitsAnywhere } from './engine.js';
 
 const BEAM = 8;
 
@@ -35,22 +35,29 @@ function gauss(rng) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-function expand(node, tray, wantGem, wantWood) {
+// want: 아직 모아야 하는 목표 { gem, wood, ice, vine, timer }
+function expand(node, tray, want) {
   const out = [];
   for (const slot of node.left) {
     const p = tray[slot];
     for (let r = 0; r <= N - p.h; r++)
       for (let c = 0; c <= N - p.w; c++) {
         if (!canPlace(node.k, p, r, c)) continue;
-        const s = simulate(node.k, node.gem, p, r, c);
+        const s = simulate(node.k, node.gem, p, r, c, null, node.hp);
         let gem = node.gem;
         if (s.cleared.length) {
           gem = node.gem.slice();
           for (const i of s.cleared) gem[i] = 0;
         }
-        const reward = s.lines * s.lines * 14 + (wantGem ? s.gems * 45 : 0) + (wantWood ? s.woods * 45 : 0) + (p.bomb ? s.cleared.length * 3 : 0);
+        const g = s.got;
+        const reward = s.lines * s.lines * 14 + (want.gem ? s.gems * 45 : 0) + (want.wood ? g.wood * 45 : 0)
+          + (want.ice ? g.ice * 45 + s.cracked.length * 25 : 0)
+          + g.vine * (want.vine ? 45 : 20) // 덩굴은 목표가 아니어도 없애는 게 좋다
+          + g.timer * (want.timer ? 45 : 0) + s.cleared.filter((i) => node.urgent?.has(i)).length * 120 // 터지기 직전 폭탄
+          + (!s.cleared.length && !s.cracked.length && node.vines ? -12 : 0) // 아무것도 못 지우면 덩굴이 번짐
+          + (p.bomb ? s.cleared.length * 3 : 0);
         out.push({
-          k: s.k, gem, left: node.left.filter((x) => x !== slot),
+          k: s.k, gem, hp: s.hp, urgent: node.urgent, vines: node.vines, left: node.left.filter((x) => x !== slot),
           acc: node.acc + reward, first: node.first || { slot, r, c },
           v: node.acc + reward + boardValue(s.k),
         });
@@ -64,13 +71,20 @@ export function chooseMove(game, rng, noise = 0) {
   const tray = game.tray;
   const left = [0, 1, 2].filter((s) => tray[s]);
   if (!left.length) return null;
-  const wantGem = !!(game.goals.gem && game.goals.gem.got < game.goals.gem.need);
-  const wantWood = !!(game.goals.wood && game.goals.wood.got < game.goals.wood.need);
-  let level = [{ k: game.kind, gem: game.gem, left, acc: 0, first: null, v: 0 }];
+  const want = {};
+  for (const [k, g] of Object.entries(game.goals)) if (k !== 'score') want[k] = g.got < g.need;
+  // 시한폭탄 숫자가 작으면 그 폭탄 칸을 꼭 지우려고 한다
+  const urgent = new Set();
+  let vines = 0;
+  for (let i = 0; i < 64; i++) {
+    if (game.kind[i] === TIMER && game.timer[i] <= 4) urgent.add(i);
+    if (game.kind[i] === VINE) vines++;
+  }
+  let level = [{ k: game.kind, gem: game.gem, hp: game.hp, urgent, vines, left, acc: 0, first: null, v: 0 }];
   let finished = [];
   for (let depth = 0; depth < left.length; depth++) {
     let next = [];
-    for (const node of level) next.push(...expand(node, tray, wantGem, wantWood));
+    for (const node of level) next.push(...expand(node, tray, want));
     if (!next.length) break;
     if (noise > 0) for (const n of next) n.v += gauss(rng) * noise;
     next.sort((a, b) => b.v - a.v);
