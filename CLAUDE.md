@@ -32,5 +32,9 @@
 - 레벨 성공률 재기: `npm run check` (하나만: `npm run check -- 15`)
 - 배포용 파일 만들기: `npm run build`
 
+## 올린 곳
+- 깃허브 저장소(공개): https://github.com/qsc8891-hub/block-puzzle
+- 게임 주소: https://qsc8891-hub.github.io/block-puzzle/ — main에 올리면 몇 분 뒤 자동으로 새로 올라간다 (`.github/workflows/pages.yml`).
+
 ## 기획서
 - Claude 문서 "레벨형 블록 퍼즐 기획서 (가제)": https://claude.ai/artifact/NjwYf9Ky4Ed5ukouDeHaGK
