@@ -11,6 +11,8 @@ import { Music } from '../game/music.js';
 import { icon } from '../ui/icons.js';
 import { showLevelStart, showBuyBooster, showHearts, showNewBoosters, fakeAd, showReward } from '../ui/dialogs.js';
 import { Sound, buzz } from '../game/sound.js';
+import { applyTheme } from '../game/theme.js';
+import * as Daily from '../game/daily.js';
 import { Save } from '../save.js';
 import * as E from '../game/economy.js';
 
@@ -56,9 +58,12 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     setupCamera(this);
+    this.theme = applyTheme(this);
     makeTextures(this);
     Music.play('game');
-    this.level = this.mode === 'level' ? LEVELS.find((l) => l.id === this.levelId) : null;
+    // level: 지도 레벨 / daily: 오늘의 퍼즐 (하트를 안 씀) / classic: 끝없이
+    this.level = this.mode === 'level' ? LEVELS.find((l) => l.id === this.levelId) : this.mode === 'daily' ? Daily.puzzle() : null;
+    this.daily = this.mode === 'daily';
     if (this.mode === 'level' && !this.level) this.level = LEVELS[0];
     this.pg = new PuzzleGame({ level: this.level, pieces: PIECES, seed: (Date.now() & 0xffffff) + 1 });
     this.coinContinues = 0;
@@ -368,7 +373,7 @@ export class GameScene extends Phaser.Scene {
   // ---------- 그리기 ----------
 
   drawBackground() {
-    skyBackground(this, 'game', ['#7adcff', '#46a8f6', '#3584ea', '#2a62d0']).setDepth(0);
+    skyBackground(this, 'game_' + this.theme.id, this.theme.sky).setDepth(0);
   }
 
   drawBoard() {
@@ -377,15 +382,16 @@ export class GameScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(1);
     // 판 테두리: 그림자 → 하얀 테 → 진한 파랑 속판
     const F = size + 24;
-    paintedAt(this, 'board_frame', BX + size / 2, BY + size / 2, F, F, 16, (ctx) => {
+    const th = this.theme;
+    paintedAt(this, 'board_frame_' + th.id, BX + size / 2, BY + size / 2, F, F, 16, (ctx) => {
       rrect(ctx, -4, 6, F + 8, F + 8, 30);
       fill(ctx, 'rgba(10,30,100,0.35)');
       rrect(ctx, -6, -6, F + 12, F + 12, 30);
-      fill(ctx, '#123a8a');
+      fill(ctx, th.edge);
       rrect(ctx, -4, -4, F + 8, F + 8, 28);
-      fill(ctx, lin(ctx, 0, -4, 0, F + 4, ['#ffffff', '#cfeaff', '#8cc8ff']));
+      fill(ctx, lin(ctx, 0, -4, 0, F + 4, th.frame));
       rrect(ctx, 0, 0, F, F, 24);
-      fill(ctx, lin(ctx, 0, 0, 0, F, ['#163684', '#1a3f96', '#1d47a6']));
+      fill(ctx, lin(ctx, 0, 0, 0, F, th.board));
       rrect(ctx, 0, 0, F, F, 24);
       stroke(ctx, 'rgba(10,30,90,0.6)', 2);
     }).setDepth(1);
@@ -428,7 +434,7 @@ export class GameScene extends Phaser.Scene {
     const back = button(this, 46, 56, 62, 58, '‹', UI_COLORS.panel, () => this.askQuit(), { size: 40, radius: 18 });
     back.setDepth(D);
     if (this.level) {
-      text(this, 270, 44, `레벨 ${this.level.id}`, 32).setDepth(D);
+      text(this, 270, 44, this.level.title || `레벨 ${this.level.id}`, 32).setDepth(D);
       const d = DIFF[this.level.difficulty];
       if (d) {
         roundRect(this, 270, 80, d.label.length * 18 + 30, 30, d.color, 1, 15).setDepth(D);
@@ -932,7 +938,7 @@ export class GameScene extends Phaser.Scene {
     const lv = this.level;
     const c = this.add.container(270, BOARD_CY).setDepth(60);
     c.add(card(this, 0, 0, 420, 150, 0x2f86ea, { border: 0xffc93c, radius: 28 }));
-    c.add(text(this, 0, -40, `레벨 ${lv.id}`, 34, '#ffe28a', { stroke: '#3b1f00', strokeThickness: 6 }));
+    c.add(text(this, 0, -40, lv.title || `레벨 ${lv.id}`, 34, '#ffe28a', { stroke: '#3b1f00', strokeThickness: 6 }));
     const goals = Object.entries(lv.goals);
     let x = -((goals.length - 1) * 130) / 2;
     for (const [k, n] of goals) {
@@ -982,9 +988,16 @@ export class GameScene extends Phaser.Scene {
     this.flashScreen(0.35);
     this.stars.explode(50, 270, BOARD_CY);
     this.fx.rainConfetti([90, 450, 270, 160, 380], BY + CELL * N + 40, 22);
+    if (this.daily) {
+      banner.setText('오늘의 퍼즐 성공!');
+      return this.time.delayedCall(1100, () => {
+        banner.destroy();
+        this.winDaily();
+      });
+    }
     // 남은 블록 → 코인 보너스 (최대 10개까지 연출)
     const left = this.pg.movesLeft;
-    const shownLeft = Math.min(left, 10);
+    const shownLeft = Save.data.cleared < this.level.id ? Math.min(left, 10) : 0; // 다시 깬 레벨은 코인 연출 없음
     for (let k = 0; k < shownLeft; k++) {
       this.time.delayedCall(700 + k * 120, () => {
         const x = this.movesText.x, y = this.movesText.y;
@@ -999,8 +1012,9 @@ export class GameScene extends Phaser.Scene {
         this.movesText.setText(String(Math.max(0, left - k - 1)));
       });
     }
-    const coins = COIN_REWARD[this.level.difficulty] + left * E.ECO.perMoveLeft;
     const firstClear = Save.data.cleared < this.level.id;
+    // 코인은 처음 깰 때만 (이미 깬 레벨을 다시 하면 replayCoins만)
+    const coins = firstClear ? COIN_REWARD[this.level.difficulty] + left * E.ECO.perMoveLeft : E.ECO.replayCoins;
     Save.data.cleared = Math.max(Save.data.cleared, this.level.id);
     const best = Save.data.levelBest[this.level.id] || 0;
     Save.data.levelBest[this.level.id] = Math.max(best, this.pg.score);
@@ -1023,7 +1037,8 @@ export class GameScene extends Phaser.Scene {
       P.add(card(this, 0, -36, 240, 80, 0x1b2150));
       P.add(icon(this, -60, -38, 'coin', 60));
       P.add(text(this, -20, -36, `+${coins}`, 40, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 6 }));
-      if (left > 0) P.add(text(this, 0, 22, `남은 블록 ${left}개 보너스 포함`, 17, '#c9d0ff', { weight: 'normal' }));
+      if (!firstClear) P.add(text(this, 0, 22, '이미 깬 레벨이라 코인은 처음에만 받아요', 16, '#c9d0ff', { weight: 'normal' }));
+      else if (left > 0) P.add(text(this, 0, 22, `남은 블록 ${left}개 보너스 포함`, 17, '#c9d0ff', { weight: 'normal' }));
       if (E.streakOpen()) P.add(text(this, 0, 52, `${Save.data.winStreak}연승 중!  다음 판에 공짜 부스터`, 17, '#5df29a'));
       const next = LEVELS.find((l) => l.id === this.level.id + 1);
       if (next) P.add(button(this, 0, 112, 300, 72, '다음 레벨', UI_COLORS.green, () => pop.close(() => this.openLevel(next)), { size: 30 }));
@@ -1034,6 +1049,20 @@ export class GameScene extends Phaser.Scene {
       if (chest) showReward(this, chest.big ? '큰 보물 상자!' : '보물 상자!', chest.rewards, showResult);
       else showResult();
     });
+  }
+
+  // 오늘의 퍼즐을 깸: 오늘 처음이면 보상
+  winDaily() {
+    const rewards = Daily.finishPuzzle();
+    const done = () => {
+      const pop = popup(this, 430, 360, 1000, { title: '오늘의 퍼즐', titleColor: 0x3fb05a });
+      const P = pop.panel;
+      P.add(text(this, 0, -80, `점수 ${this.pg.score.toLocaleString()}`, 32));
+      P.add(text(this, 0, -24, rewards ? '내일 새 퍼즐이 나와요!' : '오늘 보상은 이미 받았어요', 21, '#c9d0ff', { weight: 'normal' }));
+      P.add(button(this, 0, 70, 260, 70, '이벤트로', UI_COLORS.green, () => this.goMap(), { size: 28 }));
+    };
+    if (rewards) showReward(this, '오늘의 퍼즐 보상', rewards, done);
+    else done();
   }
 
   // 레벨 시작 창 (다음 레벨, 다시 하기). 닫으면 지도로.
@@ -1104,6 +1133,14 @@ export class GameScene extends Phaser.Scene {
 
   // 포기: 레벨이면 하트 1개를 잃는다
   giveUp() {
+    if (this.daily) {
+      // 오늘의 퍼즐: 하트를 안 잃고 몇 번이든 다시
+      const pop = popup(this, 420, 330, 1000, { title: '오늘의 퍼즐', titleColor: 0x3f9cff });
+      pop.panel.add(text(this, 0, -60, '몇 번이든 다시 해도 돼요', 22));
+      pop.panel.add(button(this, 0, 30, 260, 64, '다시 하기', UI_COLORS.green, () => this.scene.restart({ mode: 'daily' }), { size: 26 }));
+      pop.panel.add(button(this, 0, 110, 200, 54, '이벤트로', UI_COLORS.blue, () => this.goMap(), { size: 22 }));
+      return;
+    }
     if (!this.level) {
       const pop = popup(this, 420, 330, 1000, { title: '게임 끝', titleColor: 0x3f9cff });
       pop.panel.add(text(this, 0, -60, this.pg.score.toLocaleString(), 50, '#ffe27a'));
@@ -1128,7 +1165,7 @@ export class GameScene extends Phaser.Scene {
 
   // 판 중에 나가기: 하나라도 놓았으면 하트를 잃는다고 묻는다
   askQuit() {
-    if (!this.level || this.pg.status !== 'play' || this.pg.placedCount === 0) return this.goMap();
+    if (!this.level || this.daily || this.pg.status !== 'play' || this.pg.placedCount === 0) return this.goMap();
     if (this.target) this.exitTarget();
     const pop = popup(this, 430, 380, 1500, { title: '나갈까요?', titleColor: 0x3f9cff, onClose: () => {} });
     const P = pop.panel;
@@ -1166,6 +1203,6 @@ export class GameScene extends Phaser.Scene {
       Save.data.classicBest = this.pg.score;
       Save.write();
     }
-    this.scene.start('map', { tab: this.level ? 'map' : 'classic' });
+    this.scene.start('map', { tab: this.daily ? 'event' : this.level ? 'map' : 'classic' });
   }
 }

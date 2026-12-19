@@ -1,0 +1,473 @@
+{
+ "_note": "오늘의 퍼즐. 날짜마다 하나씩 차례로 나온다. npm run daily로 다시 만든다.",
+ "levels": [
+  {
+   "id": 1001,
+   "difficulty": "normal",
+   "seed": 1010040,
+   "pool": "normal",
+   "moves": 17,
+   "goals": {
+    "gem": 7
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "..bbgg..",
+    "g.gbbb.g",
+    "...gg..."
+   ],
+   "_rate": 60,
+   "_target": 60
+  },
+  {
+   "id": 1002,
+   "difficulty": "normal",
+   "seed": 1011080,
+   "pool": "normal",
+   "moves": 32,
+   "goals": {
+    "wood": 11
+   },
+   "board": [
+    "...vw...",
+    "..w..w..",
+    "..w..w..",
+    "bbb..bbb",
+    "..b..w..",
+    ".wb..bw.",
+    "...wv...",
+    "...bb..."
+   ],
+   "_rate": 62,
+   "_target": 60
+  },
+  {
+   "id": 1003,
+   "difficulty": "normal",
+   "seed": 1012120,
+   "pool": "normal",
+   "moves": 30,
+   "goals": {
+    "gem": 4,
+    "wood": 8
+   },
+   "board": [
+    "........",
+    "..v..w..",
+    ".wg..wg.",
+    "...ww...",
+    "........",
+    "........",
+    ".v....w.",
+    "........"
+   ],
+   "_rate": 64,
+   "_target": 60
+  },
+  {
+   "id": 1004,
+   "difficulty": "normal",
+   "seed": 1013253,
+   "pool": "normal",
+   "moves": 42,
+   "goals": {
+    "score": 1000
+   },
+   "board": [
+    "bb....bb",
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "...ww...",
+    "w.b..b.b"
+   ],
+   "_rate": 64,
+   "_target": 60
+  },
+  {
+   "id": 1005,
+   "difficulty": "normal",
+   "seed": 1014045,
+   "pool": "normal",
+   "moves": 20,
+   "goals": {
+    "gem": 8
+   },
+   "board": [
+    "...gb...",
+    "........",
+    "........",
+    ".g....g.",
+    ".g....g.",
+    "...gg...",
+    "........",
+    "...bg..."
+   ],
+   "_rate": 56,
+   "_target": 60
+  },
+  {
+   "id": 1006,
+   "difficulty": "normal",
+   "seed": 1015054,
+   "pool": "normal",
+   "moves": 27,
+   "goals": {
+    "gem": 6,
+    "wood": 8
+   },
+   "board": [
+    "b..wv..w",
+    ".bbgbbw.",
+    "........",
+    "...vw...",
+    "...gb...",
+    "........",
+    "........",
+    "bg.bw.gw"
+   ],
+   "_rate": 56,
+   "_target": 60
+  },
+  {
+   "id": 1007,
+   "difficulty": "normal",
+   "seed": 1016063,
+   "pool": "normal",
+   "moves": 21,
+   "goals": {
+    "wood": 8
+   },
+   "board": [
+    "........",
+    "........",
+    "...ww...",
+    "..w..w..",
+    "..w..w..",
+    "...ww...",
+    "........",
+    "........"
+   ],
+   "_rate": 63,
+   "_target": 60
+  },
+  {
+   "id": 1008,
+   "difficulty": "normal",
+   "seed": 1017134,
+   "pool": "normal",
+   "moves": 18,
+   "goals": {
+    "gem": 8
+   },
+   "board": [
+    "........",
+    ".b....b.",
+    ".g....g.",
+    ".gb..gb.",
+    ".g....b.",
+    "........",
+    "gg....bg",
+    "........"
+   ],
+   "_rate": 64,
+   "_target": 60
+  },
+  {
+   "id": 1009,
+   "difficulty": "normal",
+   "seed": 1018143,
+   "pool": "normal",
+   "moves": 27,
+   "goals": {
+    "wood": 10
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "w..bw..w",
+    "w......w",
+    "bbb..wwb",
+    "wb.bw.bw"
+   ],
+   "_rate": 62,
+   "_target": 60
+  },
+  {
+   "id": 1010,
+   "difficulty": "normal",
+   "seed": 1019152,
+   "pool": "normal",
+   "moves": 26,
+   "goals": {
+    "gem": 6,
+    "wood": 8
+   },
+   "board": [
+    "..gwvv..",
+    "b..ww..w",
+    "...bb...",
+    "........",
+    "..g..g..",
+    "..w..g..",
+    "........",
+    "...bw..."
+   ],
+   "_rate": 65,
+   "_target": 60
+  },
+  {
+   "id": 1011,
+   "difficulty": "normal",
+   "seed": 1020254,
+   "pool": "normal",
+   "moves": 42,
+   "goals": {
+    "score": 1050
+   },
+   "board": [
+    "........",
+    "........",
+    "..b..b..",
+    "bb....wb",
+    ".b.bb.b.",
+    "..bbbb..",
+    "b.w..b.b",
+    "..w..b.."
+   ],
+   "_rate": 56,
+   "_target": 60
+  },
+  {
+   "id": 1012,
+   "difficulty": "normal",
+   "seed": 1021108,
+   "pool": "normal",
+   "moves": 21,
+   "goals": {
+    "gem": 9
+   },
+   "board": [
+    "gbg..ggb",
+    "g.g..b.b",
+    "bb....bb",
+    "........",
+    "........",
+    "g.b..b.b",
+    "........",
+    "bg....bg"
+   ],
+   "_rate": 63,
+   "_target": 60
+  },
+  {
+   "id": 1013,
+   "difficulty": "normal",
+   "seed": 1022148,
+   "pool": "normal",
+   "moves": 44,
+   "goals": {
+    "gem": 6,
+    "wood": 8
+   },
+   "board": [
+    "..vbbb..",
+    ".bgwwgb.",
+    "b.w..w.b",
+    "bb....bb",
+    ".b....b.",
+    "b.g..v.w",
+    ".w....g.",
+    "..b..b.."
+   ],
+   "_rate": 64,
+   "_target": 60
+  },
+  {
+   "id": 1014,
+   "difficulty": "normal",
+   "seed": 1023157,
+   "pool": "normal",
+   "moves": 29,
+   "goals": {
+    "wood": 10
+   },
+   "board": [
+    "........",
+    "w......w",
+    "........",
+    "........",
+    "..w..v..",
+    "..v..w..",
+    "..w..w..",
+    "w......w"
+   ],
+   "_rate": 63,
+   "_target": 60
+  },
+  {
+   "id": 1015,
+   "difficulty": "normal",
+   "seed": 1024352,
+   "pool": "normal",
+   "moves": 29,
+   "goals": {
+    "gem": 9
+   },
+   "board": [
+    "g..bg..g",
+    "gg....gg",
+    "........",
+    "g......g",
+    "........",
+    "........",
+    "........",
+    "........"
+   ],
+   "_rate": 64,
+   "_target": 60
+  },
+  {
+   "id": 1016,
+   "difficulty": "normal",
+   "seed": 1025268,
+   "pool": "normal",
+   "moves": 18,
+   "goals": {
+    "wood": 10
+   },
+   "board": [
+    "........",
+    "........",
+    "...bw...",
+    "..b..w..",
+    "...ww...",
+    "..wwbw..",
+    "..bvwv..",
+    "........"
+   ],
+   "_rate": 56,
+   "_target": 60
+  },
+  {
+   "id": 1017,
+   "difficulty": "normal",
+   "seed": 1026246,
+   "pool": "normal",
+   "moves": 16,
+   "goals": {
+    "gem": 6,
+    "wood": 8
+   },
+   "board": [
+    "b......b",
+    "b.gbww.b",
+    "b......b",
+    "b.b..w.b",
+    "..w..b..",
+    "b.g..g.v",
+    "...wb...",
+    "..wgbv.."
+   ],
+   "_rate": 61,
+   "_target": 60
+  },
+  {
+   "id": 1018,
+   "difficulty": "normal",
+   "seed": 1027224,
+   "pool": "normal",
+   "moves": 48,
+   "goals": {
+    "score": 1100
+   },
+   "board": [
+    "........",
+    "........",
+    "..b..b..",
+    "b..bb..b",
+    "........",
+    "bb.bb.bb",
+    "wwb..wbb",
+    "........"
+   ],
+   "_rate": 58,
+   "_target": 60
+  },
+  {
+   "id": 1019,
+   "difficulty": "normal",
+   "seed": 1028202,
+   "pool": "normal",
+   "moves": 35,
+   "goals": {
+    "gem": 7
+   },
+   "board": [
+    "........",
+    "...gg...",
+    "g......b",
+    "........",
+    "b.b..g.b",
+    "........",
+    "b.g..g.b",
+    ".g....b."
+   ],
+   "_rate": 65,
+   "_target": 60
+  },
+  {
+   "id": 1020,
+   "difficulty": "normal",
+   "seed": 1029211,
+   "pool": "normal",
+   "moves": 29,
+   "goals": {
+    "gem": 6,
+    "wood": 8
+   },
+   "board": [
+    "w.bwvw.g",
+    "g......w",
+    "w......g",
+    "g......b",
+    "........",
+    "........",
+    "........",
+    "..v..w.."
+   ],
+   "_rate": 58,
+   "_target": 60
+  },
+  {
+   "id": 1021,
+   "difficulty": "normal",
+   "seed": 1030313,
+   "pool": "normal",
+   "moves": 23,
+   "goals": {
+    "wood": 10
+   },
+   "board": [
+    "........",
+    "........",
+    ".b....b.",
+    ".w....w.",
+    "w..ww..w",
+    ".w....w.",
+    "..wbwb..",
+    "........"
+   ],
+   "_rate": 59,
+   "_target": 60
+  }
+ ]
+}

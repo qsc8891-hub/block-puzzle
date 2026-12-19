@@ -1,7 +1,8 @@
-// 레벨 30개 만들기: 판 모양(패턴)과 목표를 정하고, 자동 플레이로 "첫 시도 성공률"이 목표에 맞도록 블록 수를 고른다.
+// 레벨 만들기 (지금 60개): 판 모양(패턴)과 목표를 정하고, 자동 플레이로 "첫 시도 성공률"이 목표에 맞도록 블록 수를 고른다.
 //   실행: npm run levels  → data/levels.json
 //   레벨을 손으로 고치고 싶으면 data/levels.json을 바로 고쳐도 된다 (npm run check로 성공률 다시 재기)
 import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { loadPieces, PuzzleGame, Rng, N } from '../src/game/engine.js';
 import { playOut } from '../src/game/bot.js';
 
@@ -37,6 +38,12 @@ const PATTERNS = {
   stairs: (r, c) => c <= r,
   vstripes: (r, c) => c % 3 !== 1,
   hstripes: (r) => r % 3 !== 1,
+  // 31~ 새 모양
+  x: (r, c) => Math.abs(r - c) <= 1 || Math.abs(r + c - 7) <= 1,
+  hourglass: (r, c) => Math.abs(c - 3.5) <= Math.abs(r - 3.5) + 0.5,
+  twin: (r, c) => r >= 1 && r <= 6 && (c <= 2 || c >= 5),
+  zigzag: (r, c) => (Math.floor(r / 2) % 2 === 0 ? c < 5 : c > 2),
+  arrow: (r, c) => Math.abs(c - 3.5) <= r - 1 && r <= 4 || (r > 4 && c >= 2 && c <= 5),
 };
 
 // 판 만들기 (좌우 대칭). density: 패턴 칸 중 채울 비율
@@ -117,6 +124,38 @@ const SPECS = [
   { id: 28, goal: 'wood', pool: 'normal', gen: { pattern: 'cross', density: 0.55, woods: 8, woodGems: 2 } },
   { id: 29, goal: 'gem', pool: 'normal', gen: { pattern: 'random', density: 0.38, gems: 8 } },
   { id: 30, goal: 'both', pool: 'hard', gen: { pattern: 'ring', density: 0.6, gems: 5, woods: 8, woodGems: 3 } },
+  // 31~40: 푸른 바다 뒤쪽 (새 판 모양, 목표 수 조금 늘림)
+  { id: 31, goal: 'gem', pool: 'normal', gen: { pattern: 'x', density: 0.45, gems: 7 } },
+  { id: 32, goal: 'wood', pool: 'normal', gen: { pattern: 'hourglass', density: 0.5, woods: 8 } },
+  { id: 33, goal: 'score', score: 1000, pool: 'normal', gen: { pattern: 'bottom', density: 0.55, woods: 3 } },
+  { id: 34, goal: 'both', pool: 'normal', gen: { pattern: 'twin', density: 0.55, gems: 4, woods: 5 } },
+  { id: 35, goal: 'wood', pool: 'hard', gen: { pattern: 'frame2', density: 0.6, woods: 10, woodGems: 3 } },
+  { id: 36, goal: 'gem', pool: 'normal', gen: { pattern: 'zigzag', density: 0.5, gems: 8 } },
+  { id: 37, goal: 'both', pool: 'normal', gen: { pattern: 'diamond', density: 0.5, gems: 4, woods: 6, woodGems: 2 } },
+  { id: 38, goal: 'score', score: 1050, pool: 'normal', gen: { pattern: 'checker', density: 0.6 } },
+  { id: 39, goal: 'wood', pool: 'normal', gen: { pattern: 'pillars', density: 0.6, woods: 9 } },
+  { id: 40, goal: 'both', pool: 'hard', gen: { pattern: 'ring', density: 0.62, gems: 6, woods: 8, woodGems: 3 } },
+  // 41~60: 노을 사막
+  { id: 41, goal: 'gem', pool: 'normal', gen: { pattern: 'lower', density: 0.55, gems: 9 } },
+  { id: 42, goal: 'wood', pool: 'normal', gen: { pattern: 'x', density: 0.5, woods: 9, woodGems: 2 } },
+  { id: 43, goal: 'both', pool: 'normal', gen: { pattern: 'center', density: 0.6, gems: 4, woods: 5, woodGems: 2 } },
+  { id: 44, goal: 'score', score: 1100, pool: 'normal', gen: { pattern: 'arrow', density: 0.5, woods: 4 } },
+  { id: 45, goal: 'gem', pool: 'hard', gen: { pattern: 'random', density: 0.5, gems: 10 } },
+  { id: 46, goal: 'wood', pool: 'normal', gen: { pattern: 'stairs', density: 0.55, woods: 9 } },
+  { id: 47, goal: 'both', pool: 'normal', gen: { pattern: 'hourglass', density: 0.55, gems: 5, woods: 5, woodGems: 2 } },
+  { id: 48, goal: 'score', score: 1150, pool: 'normal', gen: { pattern: 'frame', density: 0.7, woods: 6 } },
+  { id: 49, goal: 'gem', pool: 'normal', gen: { pattern: 'cross', density: 0.55, gems: 8 } },
+  { id: 50, goal: 'both', pool: 'hard', gen: { pattern: 'frame2', density: 0.6, gems: 6, woods: 9, woodGems: 3 } },
+  { id: 51, goal: 'wood', pool: 'normal', gen: { pattern: 'zigzag', density: 0.55, woods: 10 } },
+  { id: 52, goal: 'gem', pool: 'normal', gen: { pattern: 'twin', density: 0.55, gems: 9 } },
+  { id: 53, goal: 'both', pool: 'normal', gen: { pattern: 'corners', density: 0.6, gems: 5, woods: 6, woodGems: 2 } },
+  { id: 54, goal: 'score', score: 1200, pool: 'normal', gen: { pattern: 'diamond', density: 0.5, woods: 5 } },
+  { id: 55, goal: 'wood', pool: 'hard', gen: { pattern: 'lower', density: 0.6, woods: 11, woodGems: 3 } },
+  { id: 56, goal: 'gem', pool: 'normal', gen: { pattern: 'vstripes', density: 0.5, gems: 9 } },
+  { id: 57, goal: 'both', pool: 'normal', gen: { pattern: 'x', density: 0.55, gems: 5, woods: 6, woodGems: 3 } },
+  { id: 58, goal: 'score', score: 1250, pool: 'normal', gen: { pattern: 'ring', density: 0.55, woods: 5 } },
+  { id: 59, goal: 'gem', pool: 'normal', gen: { pattern: 'hourglass', density: 0.55, gems: 10 } },
+  { id: 60, goal: 'both', pool: 'hard', gen: { pattern: 'random', density: 0.55, gems: 7, woods: 10, woodGems: 4 } },
 ];
 
 // ---------- 성공률 재기 ----------
@@ -141,8 +180,8 @@ function goalsFor(spec, board) {
   return { score: spec.score };
 }
 
-function build(spec) {
-  const target = targetRate(spec.id);
+export function build(spec) {
+  const target = spec.target ?? targetRate(spec.id);
   let bestLevel = null;
   // 판 씨앗을 몇 개 바꿔 보며, 블록 수를 이분 탐색으로 맞춘다
   for (let attempt = 0; attempt < 10; attempt++) {
@@ -152,7 +191,7 @@ function build(spec) {
     const gen = spec.gen && { ...spec.gen, density: spec.gen.density * (1 - 0.06 * attempt) };
     const board = spec.board || (gen ? makeBoard(rng, gen) : Array(N).fill('........'));
     const level = {
-      id: spec.id, difficulty: difficulty(spec.id), seed, pool: spec.pool, moves: 60,
+      id: spec.id, difficulty: spec.difficulty ?? difficulty(spec.id), seed, pool: spec.pool, moves: 60,
       goals: goalsFor(spec, board), board,
       ...(spec.firstPieces ? { firstPieces: spec.firstPieces } : {}),
       ...(spec.tip ? { tip: spec.tip } : {}),
@@ -179,21 +218,27 @@ function build(spec) {
   return bestLevel;
 }
 
-const only = process.argv[2] ? Number(process.argv[2]) : null;
-const out = fs.existsSync(new URL('../data/levels.json', import.meta.url))
-  ? JSON.parse(fs.readFileSync(new URL('../data/levels.json', import.meta.url)))
-  : { levels: [] };
-const t0 = Date.now();
-for (const spec of SPECS) {
-  if (only && spec.id !== only) continue;
-  const lv = build(spec);
-  if (!lv) {
-    console.log(`레벨 ${spec.id}: 맞는 판을 못 찾음`);
-    continue;
+// 다른 스크립트(make-daily)가 build만 빌려 쓸 때는 아래를 돌리지 않는다
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+// 하나만: npm run levels -- 15 / 범위: npm run levels -- 31-60
+const arg = process.argv[2] || '';
+if (isMain) {
+  const [from, to] = arg.includes('-') ? arg.split('-').map(Number) : arg ? [Number(arg), Number(arg)] : [0, 1e9];
+  const out = fs.existsSync(new URL('../data/levels.json', import.meta.url))
+    ? JSON.parse(fs.readFileSync(new URL('../data/levels.json', import.meta.url)))
+    : { levels: [] };
+  const t0 = Date.now();
+  for (const spec of SPECS) {
+    if (spec.id < from || spec.id > to) continue;
+    const lv = build(spec);
+    if (!lv) {
+      console.log(`레벨 ${spec.id}: 맞는 판을 못 찾음`);
+      continue;
+    }
+    out.levels = out.levels.filter((x) => x.id !== lv.id).concat(lv).sort((a, b) => a.id - b.id);
+    console.log(`레벨 ${String(lv.id).padStart(2)} ${lv.difficulty.padEnd(6)} 블록 ${String(lv.moves).padStart(2)}개  목표 ${JSON.stringify(lv.goals)}  성공률 ${lv._rate}% (목표 ${lv._target}%)`);
   }
-  out.levels = out.levels.filter((x) => x.id !== lv.id).concat(lv).sort((a, b) => a.id - b.id);
-  console.log(`레벨 ${String(lv.id).padStart(2)} ${lv.difficulty.padEnd(6)} 블록 ${String(lv.moves).padStart(2)}개  목표 ${JSON.stringify(lv.goals)}  성공률 ${lv._rate}% (목표 ${lv._target}%)`);
+  out._note = '레벨 목록. board 글자: . 빈칸 / b 블록 / g 보석 든 블록 / w 나무 상자 / v 보석 든 나무 상자. moves = 쓸 수 있는 블록 수. _rate = 자동 플레이 첫 시도 성공률(%). npm run levels로 다시 만든다.';
+  fs.writeFileSync(new URL('../data/levels.json', import.meta.url), JSON.stringify(out, null, 1));
+  console.log(`끝 (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
 }
-out._note = '레벨 목록. board 글자: . 빈칸 / b 블록 / g 보석 든 블록 / w 나무 상자 / v 보석 든 나무 상자. moves = 쓸 수 있는 블록 수. _rate = 자동 플레이 첫 시도 성공률(%). npm run levels로 다시 만든다.';
-fs.writeFileSync(new URL('../data/levels.json', import.meta.url), JSON.stringify(out, null, 1));
-console.log(`끝 (${((Date.now() - t0) / 1000).toFixed(1)}초)`);

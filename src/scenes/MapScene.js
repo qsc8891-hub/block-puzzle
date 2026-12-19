@@ -10,6 +10,9 @@ import { canvasTex, rad, lin, rrect, fill, stroke, ellipse } from '../ui/paint.j
 import { showLevelStart, showBuyBooster, showHearts, showNewBoosters, fakeAd, fakePay, showReward, streakLabel } from '../ui/dialogs.js';
 import { LEVELS } from './GameScene.js';
 import { Save } from '../save.js';
+import * as Theme from '../game/theme.js';
+import * as Daily from '../game/daily.js';
+import { applyTheme } from '../game/theme.js';
 import { Sound } from '../game/sound.js';
 import { Music } from '../game/music.js';
 import * as E from '../game/economy.js';
@@ -32,6 +35,7 @@ const TABS = [
 const CHAPTERS = [
   { name: '초록 숲', kind: 'forest' },
   { name: '푸른 바다', kind: 'sea' },
+  { name: '노을 사막', kind: 'desert' },
 ];
 const nodeY = (id) => BASE_Y - (id - 1) * GAP;
 const nodeX = (id) => 270 + Math.sin(id * 0.85) * 150;
@@ -47,6 +51,7 @@ export class MapScene extends Phaser.Scene {
 
   create() {
     setupCamera(this);
+    applyTheme(this);
     makeTextures(this);
     makeMapArt(this);
     Music.play('lobby');
@@ -69,6 +74,7 @@ export class MapScene extends Phaser.Scene {
     this.page = this.add.container(0, 0).setDepth(10);
     this.buildTop();
     this.buildTabs();
+    this.refreshEventDot();
     this.showTab(this.startTab);
 
     const ev = this.time.addEvent({ delay: 500, loop: true, callback: () => this.refreshTop() });
@@ -81,6 +87,7 @@ export class MapScene extends Phaser.Scene {
 
   refresh() {
     this.refreshTop();
+    this.refreshEventDot();
     if (this.tab !== 'map') this.showTab(this.tab);
   }
 
@@ -261,20 +268,49 @@ export class MapScene extends Phaser.Scene {
       P.add(icon(this, 270, 400, 'lock', 90));
     }
     P.add(text(this, 270, 512, msg, 20, open && ws > 0 ? '#5df29a' : '#ffffff'));
-    // 곧 열리는 이벤트
-    const soon = [
-      ['오늘의 퍼즐', '하루 한 판, 모두 같은 퍼즐', 'star'],
-      ['출석 보상', '7일째에 큰 선물', 'chest'],
-    ];
-    soon.forEach(([t, s, ic], k) => {
-      const y = 620 + k * 100;
-      P.add(card(this, 270, y, 470, 84, 0x1b2150));
-      P.add(icon(this, 80, y, ic, 54).setAlpha(0.6));
-      P.add(text(this, 124, y - 14, t, 22, '#c9d0ff', { ox: 0 }));
-      P.add(text(this, 124, y + 16, s, 16, '#8d96d0', { ox: 0, weight: 'normal' }));
-      P.add(card(this, 440, y, 100, 36, 0x2a3270, { radius: 18 }));
-      P.add(text(this, 440, y, '곧 열려요', 15, '#aab3ff'));
-    });
+    // 오늘의 퍼즐
+    {
+      const y = 612, done = Daily.puzzleDone();
+      P.add(card(this, 270, y, 470, 92, 0x2a2470, { radius: 22, border: done ? 0x5df29a : 0xffc93c }));
+      P.add(icon(this, 76, y, 'star', 60));
+      P.add(text(this, 118, y - 16, '오늘의 퍼즐', 24, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 5 }));
+      P.add(text(this, 118, y + 16, done ? '오늘은 깼어요! 내일 새 퍼즐' : `하루 한 판 · 깨면 코인 ${E.ECO.daily.coins} + 부스터`, 15, '#c9d0ff', { ox: 0, weight: 'normal' }));
+      P.add(button(this, 436, y, 116, 56, done ? '또 하기' : '도전', done ? UI_COLORS.blue : UI_COLORS.green, () => this.scene.start('game', { mode: 'daily' }), { size: 23 }));
+    }
+    // 출석 보상: 7칸, 오늘 받을 칸이 반짝
+    {
+      const y = 746, day = Daily.attendDay(), can = Daily.canAttend();
+      P.add(card(this, 270, y, 470, 150, 0x2a2470, { radius: 22, border: can ? 0xffc93c : null }));
+      P.add(text(this, 56, y - 50, '출석 보상', 22, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 5 }));
+      P.add(text(this, 180, y - 50, can ? '오늘 선물을 받아 가세요!' : '내일 또 와 주세요', 15, '#c9d0ff', { ox: 0, weight: 'normal' }));
+      Daily.ATTEND.forEach((r, k) => {
+        const x = 70 + k * 50, yy = y + 4;
+        const got = k < day || (k === day && !can);
+        const now = k === day && can;
+        P.add(card(this, x, yy, 44, 56, now ? 0x5a3aa0 : 0x1b2150, { radius: 12, border: now ? 0xffe28a : null }));
+        const ic = k === 6 ? 'chest' : r.boosters ? 'hammer' : 'coin';
+        P.add(icon(this, x, yy - 6, ic, k === 6 ? 34 : 28).setAlpha(got ? 0.4 : 1));
+        P.add(text(this, x, yy + 18, got ? '✓' : `${k + 1}일`, 12, got ? '#5df29a' : '#ffffff'));
+      });
+      P.add(button(this, 436, y + 4, 96, 56, '받기', can ? UI_COLORS.green : 0x5a628a, () => {
+        const got = Daily.claimAttend();
+        if (!got) return toast(this, '오늘 선물은 이미 받았어요');
+        showReward(this, `출석 ${day + 1}일째`, got, () => this.refresh(), day === 6 ? 'chest' : 'coin');
+        this.refreshTop();
+        this.refreshEventDot();
+      }, { size: 22 }));
+    }
+  }
+
+  // 이벤트 탭에 받을 것이 있으면 빨간 점
+  refreshEventDot() {
+    const v = this.tabViews?.event;
+    if (!v) return;
+    if (!v.dot) {
+      v.dot = this.add.circle(30, -34, 9, 0xff3d5a).setStrokeStyle(3, 0xffffff);
+      v.c.add(v.dot);
+    }
+    v.dot.setVisible(Daily.canAttend() || !Daily.puzzleDone());
   }
 
   // ---------- 상점 탭 ----------
@@ -414,38 +450,70 @@ export class MapScene extends Phaser.Scene {
   page_theme() {
     const P = this.page;
     P.add(ribbon(this, 270, 160, 300, '테마', 0x29c5f6));
-    const themes = [
-      { name: '푸른 하늘', sub: '사용 중', bg: 0x173582, slot: 0x2c56bf, cols: [0xff5d72, 0xffd23a, 0x4cdc6e, 0x36c8f8, 0xb46cff], on: true },
-      { name: '초록 숲', sub: '챕터 1을 깨면', bg: 0x123a2a, slot: 0x1f5a44, cols: [0xa8e05f, 0xffe27a, 0xff9f6a, 0x6fd6b0, 0xf2f2c0] },
-      { name: '사탕 가게', sub: '상점에서 곧', bg: 0x4a1f4a, slot: 0x6a2f66, cols: [0xff8fc8, 0xffffff, 0x8fe0ff, 0xffe08f, 0xc89fff] },
-    ];
-    themes.forEach((t, k) => {
-      const y = 300 + k * 196;
-      P.add(card(this, 270, y, 470, 176, 0x232a66, { border: t.on ? 0x5df29a : null }));
+    P.add(text(this, 270, 214, '블록 색과 게임 판이 바뀌어요', 17, '#ffffff', { weight: 'normal' }));
+    const cur = Theme.current();
+    Theme.THEMES.forEach((t, k) => {
+      const y = 300 + k * 122;
+      const on = t.id === cur.id, have = Theme.owned(t);
+      P.add(card(this, 270, y, 480, 110, 0x2f7ae8, { border: on ? 0x5df29a : null, radius: 22 }));
+      // 미리보기: 판 색 위에 블록 몇 개
       const g = this.add.graphics();
-      const S = 24, ox = 60, oy = y - 72;
-      g.fillStyle(0x070920, 1).fillRoundedRect(ox - 10, oy - 10, S * 6 + 20, S * 6 + 20, 16);
-      g.fillStyle(t.bg, 1).fillRoundedRect(ox - 8, oy - 8, S * 6 + 16, S * 6 + 16, 14);
-      const rng = new Phaser.Math.RandomDataGenerator([t.name]);
-      for (let r = 0; r < 6; r++)
-        for (let c = 0; c < 6; c++) {
-          const filled = rng.frac() < 0.45;
-          const col = filled ? t.cols[rng.between(0, t.cols.length - 1)] : t.slot;
-          g.fillStyle(filled ? shade(col, -0.4) : t.slot, 1).fillRoundedRect(ox + c * S + 1, oy + r * S + 1, S - 2, S - 2, 5);
+      const S = 19, ox = 50, oy = y - 38;
+      const hx = (c) => parseInt(c.slice(1), 16);
+      g.fillStyle(hx(t.edge), 1).fillRoundedRect(ox - 8, oy - 8, S * 4 + 16, S * 4 + 16, 12);
+      g.fillStyle(hx(t.frame[1]), 1).fillRoundedRect(ox - 6, oy - 6, S * 4 + 12, S * 4 + 12, 11);
+      g.fillStyle(hx(t.board[1]), 1).fillRoundedRect(ox - 3, oy - 3, S * 4 + 6, S * 4 + 6, 9);
+      const rng = new Phaser.Math.RandomDataGenerator([t.id]);
+      for (let r = 0; r < 4; r++)
+        for (let c = 0; c < 4; c++) {
+          const filled = rng.frac() < 0.55;
+          const col = filled ? hx(t.blocks[rng.between(0, 6)]) : hx(t.slot[1]);
+          g.fillStyle(filled ? shade(col, -0.35) : col, 1).fillRoundedRect(ox + c * S + 1, oy + r * S + 1, S - 2, S - 2, 4);
           if (filled) {
-            g.fillStyle(col, 1).fillRoundedRect(ox + c * S + 2, oy + r * S + 1, S - 4, S - 5, 4);
-            g.fillStyle(0xffffff, 0.35).fillRoundedRect(ox + c * S + 4, oy + r * S + 3, S - 10, 4, 2);
+            g.fillStyle(col, 1).fillRoundedRect(ox + c * S + 1.5, oy + r * S + 1, S - 3, S - 4.5, 3.5);
+            g.fillStyle(0xffffff, 0.4).fillRoundedRect(ox + c * S + 4, oy + r * S + 3, S - 9, 3, 1.5);
           }
         }
       P.add(g);
-      P.add(text(this, 240, y - 30, t.name, 28, '#ffffff', { ox: 0, stroke: '#070920', strokeThickness: 5 }));
-      P.add(text(this, 240, y + 8, t.sub, 18, t.on ? '#5df29a' : '#8d96d0', { ox: 0 }));
-      if (!t.on) {
-        P.add(icon(this, 462, y - 52, 'lock', 40));
-        P.add(card(this, 300, y + 52, 120, 34, 0x2a3270, { radius: 17 }));
-        P.add(text(this, 300, y + 52, '곧 열려요', 15, '#aab3ff'));
+      P.add(text(this, 160, y - 18, t.name, 26, '#ffffff', { ox: 0 }));
+      const u = t.unlock;
+      let sub;
+      if (on) sub = '사용 중';
+      else if (have) sub = '가지고 있어요';
+      else if (u.level) sub = `레벨 ${u.level}을 깨면 열려요`;
+      else sub = '코인으로 살 수 있어요';
+      P.add(text(this, 160, y + 18, sub, 17, on ? '#5df29a' : '#ffffff', { ox: 0, weight: 'normal' }));
+      const bx = 438;
+      if (on) {
+        P.add(icon(this, bx, y, 'star', 56));
+      } else if (have) {
+        P.add(button(this, bx, y, 110, 54, '쓰기', UI_COLORS.green, () => {
+          Theme.use(t);
+          applyTheme(this);
+          this.scene.restart({ tab: 'theme' });
+        }, { size: 24 }));
+      } else if (u.coins) {
+        P.add(button(this, bx, y, 124, 54, String(u.coins), 0xff9f3a, () => this.buyTheme(t), { icon: 'coin', size: 22 }));
+      } else {
+        P.add(icon(this, bx, y, 'lock', 50));
       }
     });
+  }
+
+  buyTheme(t) {
+    const pop = popup(this, 420, 330, 1500, { title: t.name, titleColor: 0x3f9cff, onClose: () => {} });
+    const P = pop.panel;
+    P.add(text(this, 0, -60, `'${t.name}' 테마를\n코인 ${t.unlock.coins.toLocaleString()}개로 살까요?`, 23, '#ffffff', { align: 'center', lineSpacing: 6 }));
+    P.add(text(this, 0, 4, `지금 코인 ${E.coins().toLocaleString()}개`, 18, '#ffe28a', { weight: 'normal' }));
+    P.add(button(this, 0, 86, 240, 70, '살게요', UI_COLORS.green, () => {
+      if (!Theme.buy(t)) {
+        Sound.invalid();
+        return toast(this, '코인이 모자라요', 820, 3000);
+      }
+      Sound.coin(2);
+      Theme.use(t);
+      pop.close(() => this.scene.restart({ tab: 'theme' }));
+    }, { size: 28 }));
   }
 
   // ---------- 설정 ----------

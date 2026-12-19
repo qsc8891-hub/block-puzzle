@@ -3,7 +3,9 @@
 // 키 이름: ic_coin, ic_heart ... (makeIcons), blk1~7, gem, wood, bomb, slot (makeBoardArt)
 import { canvasTex, lit, dim, rgba, circle, ellipse, rrect, lin, rad, fill, stroke, clipped } from './paint.js';
 
+// 블록 색과 빈칸 색은 테마가 바꾼다 (src/game/theme.js)
 export const BLOCK_HEX = [null, '#ff5d72', '#ff9f3a', '#ffd23a', '#4cdc6e', '#36c8f8', '#5a82ff', '#b46cff'];
+export const BOARD_LOOK = { slot: ['#1f42a2', '#2a55c0', '#3264d0'] };
 
 // ---------- 공통 붓 ----------
 
@@ -162,7 +164,7 @@ function paintBomb(ctx, x, y, s) {
 function paintSlot(ctx, x, y, s) {
   const p = () => rrect(ctx, x + s * 0.04, y + s * 0.04, s * 0.92, s * 0.92, s * 0.2);
   p();
-  fill(ctx, lin(ctx, 0, y, 0, y + s, ['#1f42a2', '#2a55c0', '#3264d0']));
+  fill(ctx, lin(ctx, 0, y, 0, y + s, BOARD_LOOK.slot));
   p();
   stroke(ctx, 'rgba(160,210,255,0.25)', s * 0.03);
   clipped(ctx, p, () => {

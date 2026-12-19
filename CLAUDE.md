@@ -23,12 +23,16 @@
 - `src/game/economy.js` — 코인·하트·부스터·연승·광고 횟수. 숫자는 `data/economy.json`.
 - `src/ui/kit.js` 버튼·창·리본·알약 칸, `src/ui/icons.js` 아이콘(코드로 그림), `src/ui/dialogs.js` 레벨 시작·부스터 사기·하트·보상 창.
 - `src/game/sound.js` — 효과음 (소리 파일 없이 코드로 만든 소리).
-- `data/pieces.json` — 블록 모양 37개와 난이도별 등장 비율. `data/levels.json` — 레벨 30개.
-- `scripts/make-levels.mjs` — 레벨 자동 생성 + 난이도 맞추기. `scripts/check-levels.mjs` — 성공률 다시 재기.
+- `data/pieces.json` — 블록 모양 37개와 난이도별 등장 비율. `data/levels.json` — 레벨 60개 (1~20 초록 숲, 21~40 푸른 바다, 41~60 노을 사막).
+- `src/game/theme.js` + `data/themes.json` — 테마 5개 (블록 색·판·게임 배경). 레벨을 깨거나 코인으로 삼.
+- `src/game/daily.js` + `data/daily.json` — 이벤트: 오늘의 퍼즐(날짜마다 다른 판, 하트 안 씀) + 출석 보상(7일). 보상 숫자는 `data/economy.json`.
+- `scripts/make-levels.mjs` — 레벨 자동 생성 + 난이도 맞추기. `scripts/check-levels.mjs` — 성공률 다시 재기. `scripts/make-daily.mjs` — 오늘의 퍼즐 21개. `scripts/check-economy.mjs` — 코인이 얼마나 모이나.
 
 ## 명령
 - 실행: `npm run dev` → 브라우저에서 http://localhost:5281
-- 레벨 다시 만들기: `npm run levels` (하나만: `npm run levels -- 15`)
+- 레벨 다시 만들기: `npm run levels` (하나만: `npm run levels -- 15`, 범위: `npm run levels -- 31-60`)
+- 오늘의 퍼즐 다시 만들기: `npm run daily`
+- 코인 흐름 재기: `npm run economy`
 - 레벨 성공률 재기: `npm run check` (하나만: `npm run check -- 15`)
 - 배포용 파일 만들기: `npm run build`
 

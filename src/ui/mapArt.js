@@ -965,6 +965,147 @@ export function makeNodeTex(scene, fillC, ringC) {
   return key;
 }
 
+
+// ---------- 사막 (41~60) ----------
+const CACT = { line: '#1d4a22', light: '#c2f08e', mid: '#5cbf5a', dark: '#2a8240' };
+// 둥근 막대들을 하나로 붙여 그린 선인장 몸. parts: [x, y, w, h]
+function cactusBody(ctx, parts) {
+  for (const [x, y, w, h] of parts) {
+    rrect(ctx, x - 2.6, y - 2.6, w + 5.2, h + 5.2, Math.min(w, h) / 2 + 2.6);
+    fill(ctx, CACT.line);
+  }
+  for (const [x, y, w, h] of parts) {
+    rrect(ctx, x, y, w, h, Math.min(w, h) / 2);
+    fill(ctx, h >= w ? lin(ctx, x, 0, x + w, 0, [CACT.light, CACT.mid, CACT.dark]) : lin(ctx, 0, y, 0, y + h, [CACT.light, CACT.mid, CACT.dark]));
+  }
+  for (const [x, y, w, h] of parts) {
+    if (h < w) continue;
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = rgba(CACT.dark, 0.6);
+    for (const f of [0.34, 0.68]) {
+      ctx.beginPath();
+      ctx.moveTo(x + w * f, y + w * 0.45);
+      ctx.lineTo(x + w * f, y + h - 4);
+      ctx.stroke();
+    }
+    rrect(ctx, x + w * 0.14, y + w * 0.3, w * 0.18, h * 0.55, w * 0.09);
+    fill(ctx, 'rgba(255,255,255,0.4)');
+    // 가시
+    ctx.fillStyle = '#fff6d8';
+    for (let yy = y + 8; yy < y + h - 6; yy += 9) {
+      ctx.fillRect(x - 1.5, yy, 2.4, 1.2);
+      ctx.fillRect(x + w - 1, yy + 4, 2.4, 1.2);
+    }
+  }
+}
+function cactus(ctx) {
+  softSpot(ctx, 37, 106, 30, 7, '#7a4a14', 0.45);
+  cactusBody(ctx, [[28, 22, 18, 86], [12, 62, 22, 12], [10, 38, 13, 34], [40, 52, 22, 12], [49, 26, 13, 36]]);
+  flowerHead(ctx, 37, 22, '#ff7ab0', 5);
+}
+function cactusRound(ctx) {
+  softSpot(ctx, 30, 50, 26, 6, '#7a4a14', 0.45);
+  for (const [x, y, rx, ry] of [[22, 34, 17, 16], [44, 40, 11, 10]]) {
+    ellipse(ctx, x, y, rx + 2.6, ry + 2.6);
+    fill(ctx, CACT.line);
+    ellipse(ctx, x, y, rx, ry);
+    fill(ctx, rad(ctx, x - rx * 0.35, y - ry * 0.45, 0, rx * 1.3, [CACT.light, CACT.mid, CACT.dark]));
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = rgba(CACT.dark, 0.6);
+    // 세로 골 (가운데 한 줄 + 양옆 반달)
+    ctx.beginPath();
+    ctx.moveTo(x, y - ry + 2);
+    ctx.lineTo(x, y + ry - 2);
+    ctx.stroke();
+    for (const left of [true, false]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx * 0.55, ry - 1.5, 0, -Math.PI / 2, Math.PI / 2, left);
+      ctx.stroke();
+    }
+    ellipse(ctx, x - rx * 0.35, y - ry * 0.45, rx * 0.3, ry * 0.22, -0.5);
+    fill(ctx, 'rgba(255,255,255,0.5)');
+  }
+  flowerHead(ctx, 22, 19, '#ffd23f', 4.5);
+  flowerHead(ctx, 45, 30, '#ff7a5a', 3.5);
+}
+function mesa(ctx) {
+  softSpot(ctx, 46, 56, 42, 8, '#7a4a14', 0.45);
+  rockShape(ctx, [[8, 56], [10, 34], [22, 18], [44, 12], [66, 16], [80, 32], [82, 56]], '#f0945a', false, 7);
+  // 지층 줄무늬
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(180,70,30,0.45)';
+  for (const y of [32, 44]) {
+    ctx.beginPath();
+    ctx.moveTo(12, y);
+    ctx.bezierCurveTo(30, y - 3, 60, y + 3, 80, y);
+    ctx.stroke();
+  }
+  rockShape(ctx, [[70, 58], [72, 46], [80, 42], [88, 46], [88, 58]], '#e07e48', false, 2);
+}
+function dryBush(ctx) {
+  softSpot(ctx, 26, 36, 20, 4, '#7a4a14', 0.35);
+  ctx.lineCap = 'round';
+  for (const [c, w] of [['#7a5020', 4.2], ['#d8a850', 2.2]]) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    for (const [dx, h, bend] of [[-12, 18, -8], [-6, 26, -4], [0, 30, 1], [6, 25, 5], [12, 17, 9]]) {
+      ctx.beginPath();
+      ctx.moveTo(26 + dx * 0.3, 36);
+      ctx.quadraticCurveTo(26 + dx * 0.6, 36 - h * 0.6, 26 + dx + bend, 36 - h);
+      ctx.stroke();
+    }
+  }
+  ctx.lineCap = 'butt';
+}
+function pyramid(ctx) {
+  softSpot(ctx, 104, 142, 96, 12, '#7a4a14', 0.45);
+  const T = [100, 14], L = [8, 140], R = [196, 140], M = [124, 140];
+  const tri = (a, b, c) => {
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    ctx.lineTo(...c);
+    ctx.closePath();
+  };
+  tri(T, L, R);
+  ctx.lineJoin = 'round';
+  stroke(ctx, '#6a3a14', 6);
+  tri(T, L, M);
+  fill(ctx, lin(ctx, 8, 0, 124, 0, ['#fff0c0', '#ffd88a', '#f4c070']));
+  tri(T, M, R);
+  fill(ctx, lin(ctx, 124, 0, 196, 0, ['#e8a860', '#d08a48']));
+  // 돌 줄
+  clipped(ctx, () => tri(T, L, R), () => {
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(140,80,30,0.45)';
+    for (let y = 34; y < 140; y += 14) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(200, y);
+      ctx.stroke();
+      for (let x = (y / 14) % 2 ? 4 : 18; x < 200; x += 28) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + 14);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    tri(T, [60, 140], [72, 140]);
+    ctx.fill();
+  });
+  // 금 꼭대기
+  tri([100, 12], [88, 32], [112, 32]);
+  stroke(ctx, '#6a3a14', 3);
+  tri([100, 12], [88, 32], [112, 32]);
+  fill(ctx, lin(ctx, 88, 0, 112, 0, ['#fff6a0', '#ffd23f', '#e0a010']));
+  // 문
+  rrect(ctx, 112, 114, 20, 26, 9);
+  fill(ctx, '#6a3a14');
+  rrect(ctx, 115, 117, 14, 23, 7);
+  fill(ctx, '#3a1e0a');
+}
+
 // ---------- 목록: [폭, 높이, 바닥 x, 바닥 y, 그리기] ----------
 
 const LIST = {
@@ -1008,6 +1149,11 @@ const LIST = {
   glow: [120, 120, 60, 60, glow],
   sign: [210, 120, 105, 114, sign],
   pedestal: [120, 56, 60, 26, pedestal],
+  cactus: [74, 112, 37, 106, cactus],
+  cactusRound: [62, 56, 30, 50, cactusRound],
+  mesa: [94, 64, 46, 56, mesa],
+  dryBush: [52, 40, 26, 36, dryBush],
+  pyramid: [206, 150, 104, 142, pyramid],
 };
 
 export const SPRITES = {};

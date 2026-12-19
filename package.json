@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "levels": "node scripts/make-levels.mjs",
-    "check": "node scripts/check-levels.mjs"
+    "check": "node scripts/check-levels.mjs",
+    "economy": "node scripts/check-economy.mjs",
+    "daily": "node scripts/make-daily.mjs"
   },
   "dependencies": {
     "phaser": "^3.90.0"

@@ -4,6 +4,7 @@
   "hearts": { "max": 5, "regenMinutes": 30, "refillCost": 300 },
   "levelReward": { "easy": 20, "normal": 20, "hard": 40, "super": 60 },
   "perMoveLeft": 2,
+  "replayCoins": 0,
   "pauseScreenAfterSec": 10,
   "continue": { "coinCosts": [300, 600, 900], "addMoves": 5 },
   "freeOnUnlock": 3,
@@ -30,6 +31,11 @@
     { "rocket": 2, "hammer": 1 }
   ],
   "ads": { "perDay": 3, "coins": 50 },
+  "daily": { "coins": 100, "boosters": 1 },
+  "attendance": [
+    { "coins": 50 }, { "coins": 50 }, { "boosters": 1 }, { "coins": 100 },
+    { "boosters": 1 }, { "coins": 150 }, { "coins": 300, "boosters": 2 }
+  ],
   "shop": {
     "coinPacks": [
       { "coins": 500,  "price": "1,200원" },

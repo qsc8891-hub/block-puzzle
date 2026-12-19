@@ -1,0 +1,30 @@
+{
+  "_note": "테마: 블록 7색, 빈칸(slot)·판(board)·판 테두리(frame, edge) 색, 게임 배경(sky) 색. unlock: free(처음부터) / level(그 레벨을 깨면) / coins(상점처럼 코인으로 삼).",
+  "themes": [
+    { "id": "sky", "name": "푸른 하늘", "unlock": { "free": true },
+      "blocks": ["#ff5d72", "#ff9f3a", "#ffd23a", "#4cdc6e", "#36c8f8", "#5a82ff", "#b46cff"],
+      "slot": ["#1f42a2", "#2a55c0", "#3264d0"], "board": ["#163684", "#1a3f96", "#1d47a6"],
+      "frame": ["#ffffff", "#cfeaff", "#8cc8ff"], "edge": "#123a8a",
+      "sky": ["#7adcff", "#46a8f6", "#3584ea", "#2a62d0"] },
+    { "id": "forest", "name": "초록 숲", "unlock": { "level": 20 },
+      "blocks": ["#ff6b6b", "#ffa94d", "#ffd43b", "#a6e85a", "#38d9a9", "#4dabf7", "#da77f2"],
+      "slot": ["#1c5a34", "#246c40", "#2c7c4a"], "board": ["#134a2a", "#175632", "#1b623a"],
+      "frame": ["#fffbe8", "#e4f5c0", "#a8dc80"], "edge": "#0e3a20",
+      "sky": ["#c8f59a", "#86d65a", "#4cae4a", "#2a8a40"] },
+    { "id": "sunset", "name": "노을 사막", "unlock": { "level": 40 },
+      "blocks": ["#ff5470", "#ff8a3d", "#ffd04a", "#6ee07a", "#3cc8d8", "#6a7cff", "#c06cff"],
+      "slot": ["#6a2a5a", "#7c3466", "#8c3e70"], "board": ["#4e1e46", "#5a2450", "#662a5a"],
+      "frame": ["#fff4e0", "#ffd8a8", "#ffaa7a"], "edge": "#3a1236",
+      "sky": ["#ffe0a0", "#ffaa70", "#f06a7a", "#9a3a8a"] },
+    { "id": "candy", "name": "사탕 가게", "unlock": { "coins": 1500 },
+      "blocks": ["#ff7aa8", "#ffaa70", "#ffe866", "#86e890", "#70dcff", "#8fa4ff", "#d890ff"],
+      "slot": ["#c84c88", "#d45a96", "#de68a2"], "board": ["#a83a72", "#b4427e", "#c04c8a"],
+      "frame": ["#ffffff", "#ffe0f0", "#ffb0d4"], "edge": "#7a2452",
+      "sky": ["#fff0f8", "#ffc8e4", "#ff9ccc", "#f070b0"] },
+    { "id": "night", "name": "밤하늘", "unlock": { "coins": 2500 },
+      "blocks": ["#ff4d8a", "#ff9a2a", "#ffe23a", "#3aef8a", "#2ad8ff", "#5a7aff", "#c45aff"],
+      "slot": ["#1a2250", "#202a60", "#26326e"], "board": ["#10163a", "#131a44", "#161e4e"],
+      "frame": ["#c8d0ff", "#8a96e8", "#5a64c0"], "edge": "#080c24",
+      "sky": ["#3a3a9a", "#262a78", "#181c56", "#0e1238"] }
+  ]
+}

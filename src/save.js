@@ -20,6 +20,11 @@ function defaults() {
     adDay: '',
     adCount: 0,
     noAds: false,
+    theme: 'sky',
+    themesOwned: [], // 코인으로 산 테마
+    dailyDone: '', // 오늘의 퍼즐을 깬 날 (YYYY-MM-DD)
+    attendCount: 0, // 출석 보상을 받은 날 수
+    attendLast: '', // 마지막으로 받은 날
   };
 }
 

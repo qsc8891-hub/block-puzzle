@@ -52,14 +52,18 @@ class Grid {
 }
 
 export class MapWorld {
-  constructor({ count, nodeX, nodeY, baseY, cleared, chestEvery, seaFrom = 21, riverAt = 10 }) {
-    Object.assign(this, { count, baseY, cleared, chestEvery, seaFrom, riverAt });
+  constructor({ count, nodeX, nodeY, baseY, cleared, chestEvery, seaFrom = 21, desertFrom = 41, riverAt = 10 }) {
+    Object.assign(this, { count, baseY, cleared, chestEvery, seaFrom, desertFrom, riverAt });
     this.nodes = Array.from({ length: count }, (_, i) => ({ id: i + 1, x: nodeX(i + 1), y: nodeY(i + 1) }));
     this.top = Math.floor(nodeY(count) - 1000);
     this.bottom = baseY + 520;
     this.fogY = nodeY(count) - 90;
     this.hasSea = count >= seaFrom;
     this.seaLine = this.hasSea ? (nodeY(seaFrom - 1) + nodeY(seaFrom)) / 2 - 6 : -1e9;
+    // 바다 위쪽 끝 = 사막 바닷가
+    this.hasDesert = count >= desertFrom;
+    this.desertLine = this.hasDesert ? (nodeY(desertFrom - 1) + nodeY(desertFrom)) / 2 + 4 : -1e9;
+    this.seaTopY = this.hasDesert ? this.desertLine + 40 : this.fogY;
     this.buildRoad();
     this.buildRiver();
     this.buildIslands();
@@ -77,7 +81,11 @@ export class MapWorld {
   grassY(x) {
     return this.shoreY(x) + 30 + 5 * Math.sin(x * 0.09);
   }
+  duneY(x) {
+    return this.desertLine + 14 * Math.sin(x * 0.012 + 1.3) + 6 * Math.sin(x * 0.041);
+  }
   region(x, y) {
+    if (this.hasDesert && y < this.duneY(x)) return 'desert';
     if (!this.hasSea) return 'land';
     if (y < this.shoreY(x) - 4) return 'sea';
     if (y < this.grassY(x)) return 'beach';
@@ -187,7 +195,7 @@ export class MapWorld {
     this.islands = [];
     if (!this.hasSea) return;
     for (const nd of this.nodes) {
-      if (nd.id < this.seaFrom) continue;
+      if (nd.id < this.seaFrom || (this.hasDesert && nd.id >= this.desertFrom)) continue;
       this.islands.push({ x: nd.x, y: nd.y + 6, rx: 64, ry: 50, seed: nd.id * 31 });
     }
   }
@@ -228,6 +236,14 @@ export class MapWorld {
       B.add({ x: sx - 60, y: sy - 50, r: 50 });
       B.add({ x: sx + 60, y: sy - 50, r: 50 });
     }
+    if (this.hasDesert && N[this.desertFrom - 2]) {
+      const n40 = N[this.desertFrom - 2];
+      const sx = n40.x > 270 ? 112 : 428;
+      const sy = this.duneY(sx) - 14;
+      this.signs.push({ x: sx, y: sy, label: 3 });
+      B.add({ x: sx - 60, y: sy - 50, r: 50 });
+      B.add({ x: sx + 60, y: sy - 50, r: 50 });
+    }
     // 우물 (6레벨 근처), 풍차 (13레벨 근처), 등대 (28레벨 근처)
     const opp = (nd) => (nd.x > 270 ? 118 : 422);
     if (N[5]) {
@@ -243,6 +259,22 @@ export class MapWorld {
       this.islands.push({ x, y: y - 4, rx: 70, ry: 40, seed: 777, rocks: true });
       put('lighthouse', x, y, 0.9, [[0, -60, 70], [0, -140, 50]], { glow: [0, -140] });
     }
+    // 사막: 피라미드 (47레벨 근처), 오아시스 (54레벨 근처)
+    this.oasis = null;
+    if (this.hasDesert && N[46]) {
+      const x = N[46].x > 270 ? 116 : 424, y = N[46].y + 70;
+      if (far(x, y, 110)) put('pyramid', x, y, 0.85, [[0, -50, 90], [0, -100, 60]]);
+    }
+    if (this.hasDesert && N[53]) {
+      const x = N[53].x > 270 ? 110 : 430, y = N[53].y + 40;
+      if (far(x, y, 100)) {
+        this.oasis = { x, y, rx: 66, ry: 38, seed: 4242 };
+        B.add({ x, y, r: 72 });
+        put('palm', x - 58, y - 14, 0.78, [[0, -60, 30]], { sway: true });
+        put('palm', x + 52, y - 22, 0.7, [[0, -60, 30]], { sway: true, flip: true });
+        put('palm', x + 20, y + 40, 0.82, [[0, -60, 30]], { sway: true });
+      }
+    }
     // 가로등: 길이 꺾이는 바깥쪽 (숲 레벨만)
     for (const nd of N) {
       if (nd.id >= this.seaFrom || nd.id % this.chestEvery === 0 || Math.abs(nd.x - 270) < 110) continue;
@@ -254,7 +286,7 @@ export class MapWorld {
     const r = rand('sea-extra');
     if (this.hasSea) {
       for (let t = 0, made = 0; t < 400 && made < 3; t++) {
-        const x = r.range(40, 500), y = r.range(this.fogY + 80, this.seaLine - 140);
+        const x = r.range(40, 500), y = r.range(this.seaTopY + 80, this.seaLine - 140);
         if (!far(x, y, 140) || B.hit(x, y, 60) || this.inIsland(x, y, 2.6)) continue;
         this.islands.push({ x, y, rx: r.range(40, 52), ry: r.range(28, 36), seed: 900 + t, grass: true });
         B.add({ x, y: y - 20, r: 64 });
@@ -262,7 +294,7 @@ export class MapWorld {
         made++;
       }
       for (let t = 0, made = 0; t < 400 && made < 2; t++) {
-        const x = r.range(50, 490), y = r.range(this.fogY + 120, this.seaLine - 120);
+        const x = r.range(50, 490), y = r.range(this.seaTopY + 120, this.seaLine - 120);
         if (!far(x, y, 130) || B.hit(x, y, 60) || this.inIsland(x, y, 2)) continue;
         put('boat', x, y, 0.9, [[0, -40, 56]], { bob: true });
         made++;
@@ -305,6 +337,7 @@ export class MapWorld {
       for (const [k, w] of list) if ((v -= w) < 0) return k;
       return list[0][0];
     };
+    const DESERT = [['cactus', 3], ['cactusRound', 2.6], ['mesa', 1.3], ['dryBush', 3.2]];
     const nodeHit = (x, y, rr) => this.nodes.some((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < (rr + 46) ** 2);
     const yTop = this.fogY - 60, yBot = this.baseY + 330;
     for (let y = yTop; y < yBot; y += 17) {
@@ -344,6 +377,19 @@ export class MapWorld {
           if (key === 'palm' && this.roadDist(px, cy) < ROAD_R + rr) continue;
           out.push({ key, x: px, y: py, s, flip: r() < 0.5, sway: key === 'palm' });
           taken.add({ x: px, y: cy, r: rr });
+        } else if (reg === 'desert') {
+          if (dr < ROAD_R + 24 || r() > 0.06) continue;
+          const key = pick(DESERT);
+          const big = key === 'cactus' || key === 'mesa';
+          if (big && dr < 70) continue;
+          const s = r.range(0.8, 1.05);
+          const rr = (key === 'cactus' ? 28 : key === 'mesa' ? 38 : key === 'cactusRound' ? 22 : 15) * s;
+          const cy = py - (key === 'cactus' ? 44 : rr * 0.7) * s;
+          if (this.region(px, py + 20) !== 'desert' || py < this.fogY + 30) continue;
+          if (this.roadDist(px, cy) < ROAD_R + rr + 2 || nodeHit(px, cy, rr - 4) || this.blockers.hit(px, cy, rr)) continue;
+          if (taken.hit(px, cy, rr, 0.9)) continue;
+          out.push({ key, x: px, y: py, s, flip: r() < 0.5 });
+          taken.add({ x: px, y: cy, r: rr });
         } else if (reg === 'sea') {
           if (py < this.fogY + 40 || dr < 110 || r() > 0.012) continue;
           if (this.inIsland(px, py, 1.9) || this.blockers.hit(px, py, 50) || taken.hit(px, py, 40)) continue;
@@ -374,12 +420,13 @@ export class MapWorld {
   buildGroundBits() {
     const r = rand('ground');
     const top = this.top, bot = this.bottom;
-    const blot = [], tufts = [], specks = [], seaBlot = [], caustic = [], flowers = [];
+    const blot = [], tufts = [], specks = [], seaBlot = [], caustic = [], flowers = [], dunes = [], ripples = [];
     const area = (X1 - X0) * (bot - top);
     for (let i = 0; i < area / 9000; i++) {
       const x = r.range(X0, X1), y = r.range(top, bot);
       const reg = this.region(x, y);
-      if (reg === 'sea') seaBlot.push({ x, y, r: r.range(80, 180), c: r() < 0.5 ? '#6ad8f4' : '#1a64b4', a: r.range(0.18, 0.32) });
+      if (reg === 'desert') dunes.push({ x, y, r: r.range(80, 170), c: r() < 0.55 ? '#fff2c4' : '#e89a5a', a: r.range(0.3, 0.5) });
+      else if (reg === 'sea') seaBlot.push({ x, y, r: r.range(80, 180), c: r() < 0.5 ? '#6ad8f4' : '#1a64b4', a: r.range(0.18, 0.32) });
       else blot.push({ x, y, r: r.range(70, 170), c: r() < 0.55 ? '#b6ee7c' : '#4aa23c', a: r.range(0.25, 0.42) });
     }
     for (let i = 0; i < area / 420; i++) {
@@ -392,12 +439,18 @@ export class MapWorld {
       } else if (reg === 'sea' && r() < 0.35) {
         caustic.push({ x, y, w: r.range(14, 30), a: r.range(0.25, 0.55) });
       } else if (reg === 'beach') specks.push({ x, y, c: r() < 0.5 ? '#e0c080' : '#fff4d0' });
+      else if (reg === 'desert') {
+        if (r() < 0.22) ripples.push({ x, y, w: r.range(22, 46), a: r.range(0.25, 0.5) });
+        else specks.push({ x, y, c: r() < 0.5 ? '#e0a860' : '#fff4d0' });
+      }
     }
     this.gBlot = new YList(blot, 180);
     this.gTufts = new YList(tufts, 10);
     this.gSpecks = new YList(specks, 4);
     this.gFlowers = new YList(flowers, 6);
     this.gSeaBlot = new YList(seaBlot, 180);
+    this.gDunes = new YList(dunes, 180);
+    this.gRipples = new YList(ripples, 10);
     this.gCaustic = new YList(caustic, 6);
     this.gIslands = new YList(this.islands.map((is) => ({ ...is })), 160);
     this.gPonds = new YList(this.ponds.map((p) => ({ ...p })), 120);
@@ -455,6 +508,7 @@ export class MapWorld {
     if (y0 < seaTop) this.paintSea(ctx, y0, y1);
     if (y1 > this.seaLine - 40) this.paintLand(ctx, y0, y1);
     if (y0 < seaTop) this.paintSeaTop(ctx, y0, y1);
+    if (this.hasDesert && y0 < this.desertLine + 60) this.paintDesert(ctx, y0, y1);
     this.paintStuds(ctx, y0, y1);
   }
 
@@ -479,6 +533,65 @@ export class MapWorld {
     ctx.lineTo(X1 + 30, yb);
     ctx.lineTo(X0 - 30, yb);
     ctx.closePath();
+  }
+
+  duneLine(ctx, off, wob = 0) {
+    ctx.beginPath();
+    for (let x = X0 - 30; x <= X1 + 30; x += 8) {
+      const y = this.duneY(x) + off + (wob ? wob * Math.sin(x * 0.07 + off) : 0);
+      if (x === X0 - 30) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+  }
+
+  // 사막: 바닷가 위쪽 전부. 위로 갈수록 노을빛
+  paintDesert(ctx, y0, y1) {
+    const yt = y0 - 80;
+    const above = (off = 0) => {
+      this.duneLine(ctx, off);
+      ctx.lineTo(X1 + 30, yt);
+      ctx.lineTo(X0 - 30, yt);
+      ctx.closePath();
+    };
+    // 바닷가 얕은 물 (밝은 띠)
+    this.duneLine(ctx, 30);
+    stroke(ctx, rgba('#6edcec', 0.5), 70);
+    this.duneLine(ctx, 12);
+    stroke(ctx, rgba('#a6f2f0', 0.75), 30);
+    // 젖은 모래 + 모래
+    above(7);
+    fill(ctx, '#d8a868');
+    above();
+    fill(ctx, lin(ctx, 0, this.desertLine, 0, this.desertLine - 2200, ['#ffe6ac', '#ffd486', '#f8b874', '#f29a78']));
+    clipped(ctx, () => above(), () => {
+      for (const b of this.gDunes.range(y0, y1)) softSpot(ctx, b.x, b.y, b.r, b.r * 0.42, b.c, b.a);
+      // 모래 물결
+      ctx.lineWidth = 1.8;
+      for (const w of this.gRipples.range(y0, y1)) {
+        ctx.strokeStyle = `rgba(190,110,50,${w.a})`;
+        ctx.beginPath();
+        ctx.moveTo(w.x, w.y);
+        ctx.quadraticCurveTo(w.x + w.w * 0.5, w.y - 6, w.x + w.w, w.y);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255,250,220,${w.a})`;
+        ctx.beginPath();
+        ctx.moveTo(w.x + 2, w.y - 2);
+        ctx.quadraticCurveTo(w.x + w.w * 0.5, w.y - 8, w.x + w.w - 2, w.y - 2);
+        ctx.stroke();
+      }
+      for (const s of this.gSpecks.range(y0, y1)) {
+        if (this.region(s.x, s.y) !== 'desert') continue;
+        circle(ctx, s.x, s.y, 1.4);
+        fill(ctx, s.c);
+      }
+      if (this.oasis && y1 > this.oasis.y - 120 && y0 < this.oasis.y + 120) this.paintPond(ctx, this.oasis);
+      this.paintRoad(ctx, y0, y1, '#9a5a20');
+    });
+    // 물거품
+    this.duneLine(ctx, 3);
+    stroke(ctx, 'rgba(255,255,255,0.95)', 6);
+    this.duneLine(ctx, 16, 4);
+    stroke(ctx, 'rgba(255,255,255,0.5)', 3);
   }
 
   paintSea(ctx, y0, y1) {
@@ -676,9 +789,9 @@ export class MapWorld {
     this.road.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y + dy) : ctx.moveTo(p.x, p.y + dy)));
   }
 
-  paintRoad(ctx, y0, y1) {
+  paintRoad(ctx, y0, y1, shadow = '#2a5a1a') {
     this.roadPath(ctx, 5);
-    stroke(ctx, rgba('#2a5a1a', 0.35), ROAD_R * 2 + 8);
+    stroke(ctx, rgba(shadow, 0.35), ROAD_R * 2 + 8);
     this.roadPath(ctx);
     stroke(ctx, '#7a5630', ROAD_R * 2 + 6);
     this.roadPath(ctx);
