@@ -2,6 +2,7 @@
 // 규칙: 진한 테두리 → 그라데이션 몸 (왼쪽 위가 밝음) → 덩어리마다 밝은 면 → 아래 그림자 → 바닥 그림자.
 // SPRITES[key] = { w, h, ox, oy }  (ox, oy: 바닥에 닿는 점, 그림 크기에 대한 비율)
 import { canvasTex, rand, lit, dim, rgba, circle, ellipse, rrect, smoothClosed, lin, rad, fill, stroke, softSpot, clipped } from './paint.js';
+import { ZOOM } from '../view.js';
 
 const PAL = {
   green: { line: '#1f4a1c', light: '#c4f584', mid: '#62c64c', dark: '#2a7f36' },
@@ -1017,7 +1018,10 @@ export function makeMapArt(scene) {
 }
 
 // 그림 하나 놓기 (바닥 점 기준, s = 크기 배율)
+// 그림은 화면 선명도(ZOOM)배로 크게 칠해 두므로 놓을 때 ZOOM으로 나눠야 기기마다 같은 크기가 된다.
+// MAP_ART: 지도 그림 전체 크기 배율 (처음에 보고 정한 크기)
+export const MAP_ART = 1.25;
 export function sprite(scene, key, x, y, s = 1) {
   const m = SPRITES[key];
-  return scene.add.image(x, y, 'mp_' + key).setOrigin(m.ox, m.oy).setScale(s);
+  return scene.add.image(x, y, 'mp_' + key).setOrigin(m.ox, m.oy).setScale((s * MAP_ART) / ZOOM);
 }

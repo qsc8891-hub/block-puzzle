@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { setupCamera, ZOOM } from '../view.js';
 import { makeTextures, img, text, button, iconButton, pill, card, ribbon, popup, toast, vGradient, shade, UI_COLORS, skyBackground, paintedAt } from '../ui/kit.js';
 import { icon } from '../ui/icons.js';
-import { makeMapArt, sprite, makeNodeTex } from '../ui/mapArt.js';
+import { makeMapArt, sprite, makeNodeTex, SPRITES, MAP_ART } from '../ui/mapArt.js';
 import { MapWorld, CH, X0, X1 } from '../ui/mapWorld.js';
 import { canvasTex, rad, lin, rrect, fill, stroke, ellipse } from '../ui/paint.js';
 import { showLevelStart, showBuyBooster, showHearts, showNewBoosters, fakeAd, fakePay, showReward, streakLabel } from '../ui/dialogs.js';
@@ -18,6 +18,8 @@ const GAP = 108;
 const BASE_Y = 760;
 const CLASSIC_UNLOCK = 10;
 const TOP_H = 100;
+// 지도 그림 크기 배율 (움직임에 쓰는 크기도 여기에 맞춘다)
+const SK = MAP_ART / ZOOM;
 const TAB_Y = 908;
 const TABS = [
   { id: 'classic', label: '클래식', icon: 'classic' },
@@ -519,12 +521,16 @@ export class MapScene extends Phaser.Scene {
       if (o.glow) {
         const gl = sprite(this, 'glow', o.x + o.glow[0] * o.s, o.y + o.glow[1] * o.s, 0.9).setBlendMode(Phaser.BlendModes.ADD);
         this.content.add(gl);
-        this.tweens.add({ targets: gl, alpha: { from: 0.4, to: 1 }, scale: { from: 0.8, to: 1.05 }, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+        this.tweens.add({ targets: gl, alpha: { from: 0.4, to: 1 }, scale: { from: 0.8 * 0.9 * SK, to: 1.05 * 0.9 * SK }, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       }
     }
     for (const sg of w.signs) {
       this.content.add(sprite(this, 'sign', sg.x, sg.y, 0.82));
-      this.content.add(text(this, sg.x, sg.y - 62, `${sg.label}. ${CHAPTERS[sg.label - 1].name}`, 21, '#ffffff', { stroke: '#5a3418', strokeThickness: 7 }));
+      // 글자가 팻말 판 안에 들어가도록, 넓으면 줄인다
+      const t = text(this, sg.x, sg.y - 62, `${sg.label}. ${CHAPTERS[sg.label - 1].name}`, 21, '#ffffff', { stroke: '#5a3418', strokeThickness: 7 });
+      const maxW = SPRITES.sign.w * 0.82 * MAP_ART * 0.74;
+      if (t.width > maxW) t.setScale(maxW / t.width);
+      this.content.add(t);
     }
 
     // 굴뚝 연기
@@ -532,7 +538,7 @@ export class MapScene extends Phaser.Scene {
       const puff = () => {
         const sm = sprite(this, 'smoke', this.chimney.x, this.chimney.y, 0.35).setAlpha(0.9);
         this.content.add(sm);
-        this.tweens.add({ targets: sm, x: sm.x + R(8, 22), y: sm.y - R(50, 70), scale: R(0.9, 1.2), alpha: 0, duration: 2400, ease: 'Sine.Out', onComplete: () => sm.destroy() });
+        this.tweens.add({ targets: sm, x: sm.x + R(8, 22), y: sm.y - R(50, 70), scale: R(0.9, 1.2) * SK, alpha: 0, duration: 2400, ease: 'Sine.Out', onComplete: () => sm.destroy() });
       };
       const ev = this.time.addEvent({ delay: 650, loop: true, callback: puff });
       this.events.once('shutdown', () => ev.remove());
@@ -562,14 +568,14 @@ export class MapScene extends Phaser.Scene {
       if (!p) break;
       const sp = sprite(this, 'sparkle', p.x, p.y, 0).setBlendMode(Phaser.BlendModes.ADD);
       this.content.add(sp);
-      this.tweens.add({ targets: sp, scale: { from: 0, to: R(0.6, 1) }, duration: 500, yoyo: true, repeat: -1, repeatDelay: R(1200, 3600), delay: R(0, 3000), ease: 'Sine.InOut' });
+      this.tweens.add({ targets: sp, scale: { from: 0, to: R(0.6, 1) * SK }, duration: 500, yoyo: true, repeat: -1, repeatDelay: R(1200, 3600), delay: R(0, 3000), ease: 'Sine.InOut' });
     }
     for (let k = 0; k < 7; k++) {
       const p = spot((x, y) => w.isMeadow(x, y) && w.roadDist(x, y) > 40);
       if (!p) break;
       const bf = sprite(this, k % 2 ? 'bflyO' : 'bflyB', p.x, p.y, 0.9);
       this.content.add(bf);
-      this.tweens.add({ targets: bf, scaleX: 0.25, duration: R(110, 150), yoyo: true, repeat: -1 });
+      this.tweens.add({ targets: bf, scaleX: 0.25 * SK, duration: R(110, 150), yoyo: true, repeat: -1 });
       this.tweens.add({ targets: bf, x: p.x + R(-70, 70), duration: R(2600, 4200), yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       this.tweens.add({ targets: bf, y: p.y + R(-50, 50), duration: R(1700, 2900), yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
@@ -582,7 +588,7 @@ export class MapScene extends Phaser.Scene {
         const dist = R(160, 260) * dx;
         this.tweens.add({ targets: [gu, sh], x: `+=${dist}`, duration: R(9000, 14000), yoyo: true, repeat: -1, ease: 'Sine.InOut', onYoyo: () => { gu.toggleFlipX(); sh.toggleFlipX(); }, onRepeat: () => { gu.toggleFlipX(); sh.toggleFlipX(); } });
         if (dist < 0) { gu.setFlipX(true); sh.setFlipX(true); }
-        this.tweens.add({ targets: [gu, sh], scaleY: 0.45, duration: R(260, 340), yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+        this.tweens.add({ targets: [gu, sh], scaleY: 0.45 * SK, duration: R(260, 340), yoyo: true, repeat: -1, ease: 'Sine.InOut' });
         this.tweens.add({ targets: gu, y: y - 10, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       }
     }
@@ -676,12 +682,12 @@ export class MapScene extends Phaser.Scene {
     const ring = !hard || done ? '#f4f6ff' : lv.difficulty === 'super' ? '#ff3d6a' : '#ff8a3d';
     const fill = parseInt(fillHex.slice(1), 16);
     if (isCur) {
-      const gl = sprite(this, 'glow', 0, 4, 1.25).setBlendMode(Phaser.BlendModes.ADD);
+      const gl = sprite(this, 'glow', 0, 4, 1.25 / MAP_ART).setBlendMode(Phaser.BlendModes.ADD);
       c.add(gl);
       this.tweens.add({ targets: gl, alpha: { from: 0.35, to: 0.9 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
-    c.add(sprite(this, 'pedestal', 0, R * 0.66, (R / 34) * 0.8));
-    c.add(this.add.image(0, 2, makeNodeTex(this, fillHex, ring)).setOrigin(0.5, 46 / 96).setScale(R / 34));
+    c.add(sprite(this, 'pedestal', 0, R * 0.66, ((R / 34) * 0.8) / MAP_ART));
+    c.add(this.add.image(0, 2, makeNodeTex(this, fillHex, ring)).setOrigin(0.5, 46 / 96).setScale(R / 34 / ZOOM));
     if (locked) c.add(icon(this, 0, 0, 'lock', 40));
     else c.add(text(this, 0, 1, String(lv.id), isCur ? 32 : 28, '#ffffff', { stroke: '#' + shade(fill, -0.6).toString(16).padStart(6, '0'), strokeThickness: 6 }));
     if (hard && !done) {
