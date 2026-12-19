@@ -183,6 +183,7 @@ class Player {
   }
 
   tick() {
+    if (document.hidden) return; // 다른 앱으로 나가 있는 동안엔 쉼
     const a = audioCtx();
     if (!a || !Save.data.music) return;
     if (a.state !== 'running') {

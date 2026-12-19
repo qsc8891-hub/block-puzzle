@@ -4,6 +4,7 @@
   "hearts": { "max": 5, "regenMinutes": 30, "refillCost": 300 },
   "levelReward": { "easy": 20, "normal": 20, "hard": 40, "super": 60 },
   "perMoveLeft": 2,
+  "pauseScreenAfterSec": 10,
   "continue": { "coinCosts": [300, 600, 900], "addMoves": 5 },
   "freeOnUnlock": 3,
   "boosters": {

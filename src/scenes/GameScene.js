@@ -48,6 +48,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   init(data) {
+    // resume: 폰이 게임을 꺼 버렸던 판을 저장해 둔 그대로 다시 연다
+    this.run = data.resume ? Save.data.run : null;
+    if (this.run) data = { mode: this.run.mode, levelId: this.run.levelId, gift: this.run.giftLeft };
     this.mode = data.mode || 'level';
     this.levelId = data.levelId || 1;
     this.pre = data.pre || {};
@@ -61,15 +64,23 @@ export class GameScene extends Phaser.Scene {
     this.level = this.mode === 'level' ? LEVELS.find((l) => l.id === this.levelId) : null;
     if (this.mode === 'level' && !this.level) this.level = LEVELS[0];
     this.pg = new PuzzleGame({ level: this.level, pieces: PIECES, seed: (Date.now() & 0xffffff) + 1 });
-    this.preRes = this.level ? this.pg.applyPre(this.pre, { smallIds: E.ECO.smallPieces, smallCount: E.ECO.smallCount }) : { rockets: [] };
     this.coinContinues = 0;
     this.adUsed = false;
+    if (this.run) {
+      this.pg.loadSave(this.run.pg);
+      this.preRes = { rockets: [] };
+      this.coinContinues = this.run.coinContinues || 0;
+      this.adUsed = !!this.run.adUsed;
+    } else {
+      this.preRes = this.level ? this.pg.applyPre(this.pre, { smallIds: E.ECO.smallPieces, smallCount: E.ECO.smallCount }) : { rockets: [] };
+    }
+    this.runLive = true; // 아직 끝나지 않은 판 (저장할 것이 있음)
     this.target = null;
     this.busy = true;
     this.sprites = new Array(64).fill(null);
     this.trayViews = [null, null, null];
-    this.shown = { gem: 0, wood: 0 };
-    this.shownScore = 0;
+    this.shown = { gem: this.pg.goals.gem?.got || 0, wood: this.pg.goals.wood?.got || 0 };
+    this.shownScore = this.pg.score;
     this.tinted = [];
 
     this.drawBackground();
@@ -86,8 +97,69 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerup', (p) => this.onDragEnd(p));
     this.input.on('pointerupoutside', (p) => this.onDragEnd(p));
 
-    if (this.level) this.showIntro();
+    this.watchBackground();
+    if (this.run) {
+      toast(this, '하던 판을 이어서 해요', 830);
+      if (this.pg.status === 'won') this.time.delayedCall(400, () => this.onWin());
+      else if (this.pg.status === 'lost') this.time.delayedCall(400, () => this.onLose(this.pg.reason));
+      else this.startPlay();
+    } else if (this.level) this.showIntro();
     else this.startPlay();
+  }
+
+  // ---------- 다른 앱으로 나갔다 올 때 ----------
+  // 잠깐 나감: 게임·소리가 멈췄다가 그대로 이어짐. 오래 나갔다 오면 '잠깐 멈춤' 창.
+  // 폰이 게임을 꺼 버림: 수마다 저장해 둔 판으로 다음에 켤 때 그대로 이어서 함.
+  watchBackground() {
+    const ev = this.game.events;
+    const onHide = () => {
+      this.hiddenAt = Date.now();
+      if (this.drag) {
+        this.drag.ok = false; // 들고 있던 블록은 제자리로
+        this.onDragEnd();
+      }
+      this.saveRun();
+    };
+    const onShow = () => {
+      const away = Date.now() - (this.hiddenAt || Date.now());
+      this.hiddenAt = 0;
+      if (away >= E.ECO.pauseScreenAfterSec * 1000 && this.pg.status === 'play' && !this.pausePop) this.showPause();
+    };
+    ev.on('hidden', onHide);
+    ev.on('visible', onShow);
+    this.events.once('shutdown', () => {
+      ev.off('hidden', onHide);
+      ev.off('visible', onShow);
+    });
+  }
+
+  showPause() {
+    if (this.target) this.exitTarget();
+    const pop = popup(this, 400, 300, 2500, { title: '잠깐 멈춤', titleColor: 0x3f9cff });
+    this.pausePop = pop;
+    const P = pop.panel;
+    P.add(text(this, 0, -36, '돌아왔네요!\n판은 그대로 있어요', 24, '#ffffff', { align: 'center' }));
+    P.add(button(this, 0, 70, 260, 70, '계속하기', UI_COLORS.green, () => {
+      pop.close(() => (this.pausePop = null));
+    }, { size: 28 }));
+  }
+
+  saveRun() {
+    if (!this.runLive || !this.pg) return;
+    Save.data.run = {
+      mode: this.mode, levelId: this.level?.id || 0, pg: this.pg.toSave(),
+      giftLeft: this.giftLeft, coinContinues: this.coinContinues, adUsed: this.adUsed, at: Date.now(),
+    };
+    Save.write();
+  }
+
+  // 판이 끝남 (이김·짐·나감): 저장해 둔 판을 지운다
+  endRun() {
+    this.runLive = false;
+    if (Save.data.run) {
+      delete Save.data.run;
+      Save.write();
+    }
   }
 
   // ---------- 판 중 부스터 (아래 줄) ----------
@@ -159,6 +231,7 @@ export class GameScene extends Phaser.Scene {
       if (!this.pg.undoState) return toast(this, '되돌릴 수가 없어요', 700);
       this.spendBooster(id);
       this.pg.undo();
+      this.saveRun();
       Sound.pick();
       this.rebuildBoard();
       this.showTray(true);
@@ -769,6 +842,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   afterMove(status, reason) {
+    this.saveRun();
     if (status === 'won') return this.onWin();
     if (status === 'lost') return this.time.delayedCall(350, () => this.onLose(reason));
     this.busy = false;
@@ -881,6 +955,7 @@ export class GameScene extends Phaser.Scene {
   // ---------- 시작 / 이김 / 짐 ----------
 
   startPlay() {
+    this.saveRun();
     this.showTray(true);
     this.time.delayedCall(320, () => {
       this.busy = false;
@@ -933,6 +1008,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   onWin() {
+    this.endRun();
     this.busy = true;
     if (this.movesPulse) this.movesPulse.stop();
     Music.stop(0.4);
@@ -1010,6 +1086,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   onLose(reason) {
+    this.endRun();
     this.busy = true;
     Music.stop(0.6);
     Sound.lose();
@@ -1107,6 +1184,7 @@ export class GameScene extends Phaser.Scene {
   doContinue() {
     const res = this.pg.continueRun(E.ECO.continue.addMoves);
     if (!res) return;
+    this.runLive = true; // 이어하기: 판이 다시 살아남
     Music.play('game');
     if (this.movesPulse) {
       this.movesPulse.stop();
@@ -1125,6 +1203,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   goMap() {
+    this.endRun();
     if (!this.level && this.pg.score > Save.data.classicBest) {
       Save.data.classicBest = this.pg.score;
       Save.write();

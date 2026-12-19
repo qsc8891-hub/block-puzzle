@@ -40,7 +40,9 @@ export function audioCtx() {
     rev.connect(rg).connect(master);
     wet = rev;
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  // 화면이 뒤로 가 있으면 깨우지 않는다 (배경음악 시계가 계속 불러도 소리가 다시 나면 안 됨)
+  // 아이폰은 전화가 오면 'interrupted'(끊김) 상태가 되므로 'running'이 아니면 다 깨운다
+  if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {});
   return ctx;
 }
 
@@ -61,8 +63,8 @@ if (typeof window !== 'undefined') {
   // 다른 앱으로 나가면 소리 멈춤, 돌아오면 다시
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
-    if (document.hidden) ctx.suspend();
-    else ctx.resume();
+    if (document.hidden) ctx.suspend().catch(() => {});
+    else if (ctx.state !== 'running') ctx.resume().catch(() => {});
   });
 }
 
