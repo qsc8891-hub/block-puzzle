@@ -36,8 +36,6 @@ const CHAPTERS = [
 const nodeY = (id) => BASE_Y - (id - 1) * GAP;
 const nodeX = (id) => 270 + Math.sin(id * 0.85) * 150;
 
-let booted = false;
-
 export class MapScene extends Phaser.Scene {
   constructor() {
     super('map');
@@ -48,11 +46,6 @@ export class MapScene extends Phaser.Scene {
   }
 
   create() {
-    // 게임을 처음 켰는데 하던 판이 남아 있으면 (폰이 게임을 꺼 버렸던 것) 바로 그 판으로
-    if (!booted) {
-      booted = true;
-      if (Save.data.run) return this.scene.start('game', { resume: true });
-    }
     setupCamera(this);
     makeTextures(this);
     makeMapArt(this);

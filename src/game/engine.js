@@ -371,31 +371,6 @@ export class PuzzleGame {
     return true;
   }
 
-  // ---------- 하던 판 저장 (폰이 게임을 꺼 버려도 그대로 이어서 하려고) ----------
-
-  toSave() {
-    const pack = (s) => ({
-      ...s, kind: Array.from(s.kind), color: Array.from(s.color), gem: Array.from(s.gem), rocket: Array.from(s.rocket),
-      movesLeft: s.movesLeft === Infinity ? null : s.movesLeft,
-    });
-    return {
-      ...pack(this.snapshot()), undo: this.undoState ? pack(this.undoState) : null,
-      continues: this.continues, status: this.status, reason: this.reason,
-    };
-  }
-
-  loadSave(d) {
-    const unpack = (s) => ({
-      ...s, kind: Int8Array.from(s.kind), color: Int8Array.from(s.color), gem: Uint8Array.from(s.gem), rocket: Uint8Array.from(s.rocket),
-      movesLeft: s.movesLeft ?? Infinity,
-    });
-    this.applySnap(unpack(d));
-    this.undoState = d.undo ? unpack(d.undo) : null;
-    this.continues = d.continues || 0;
-    this.status = d.status || 'play';
-    this.reason = d.reason || null;
-  }
-
   // 칸 여러 개를 직접 지우기 (망치, 한 줄 지우기). 로켓도 터진다. 줄 지우기·연속으로는 치지 않는다.
   clearCells(list) {
     if (this.status !== 'play') return null;

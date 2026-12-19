@@ -28,6 +28,7 @@ function load() {
     const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
     // 예전 저장(코인을 0부터 모으던 시험판)에는 시작 코인을 한 번 넣어 준다
     if (raw.cleared !== undefined && raw.hearts === undefined) raw.coins = (raw.coins || 0) + eco.startCoins;
+    delete raw.run; // 잠깐 있었던 '하던 판 저장'의 흔적
     return { ...defaults(), ...raw };
   } catch {
     return defaults();
