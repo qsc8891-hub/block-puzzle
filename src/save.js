@@ -1,0 +1,50 @@
+// 저장 (브라우저 localStorage). 나중에 앱에서는 마총사처럼 Capacitor 저장소로 옮긴다.
+import eco from '../data/economy.json';
+
+const KEY = 'blockpuzzle.save.v1';
+
+function defaults() {
+  return {
+    cleared: 0,
+    classicBest: 0,
+    sound: true,
+    music: true,
+    vibrate: true,
+    levelBest: {},
+    coins: eco.startCoins,
+    hearts: eco.hearts.max,
+    heartAt: 0, // 하트가 줄어든 뒤 다음 하트를 세기 시작한 시각
+    boosters: {}, // { hammer: 3, ... }
+    granted: {}, // 처음 열릴 때 선물을 이미 받은 부스터
+    winStreak: 0,
+    adDay: '',
+    adCount: 0,
+    noAds: false,
+  };
+}
+
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+    // 예전 저장(코인을 0부터 모으던 시험판)에는 시작 코인을 한 번 넣어 준다
+    if (raw.cleared !== undefined && raw.hearts === undefined) raw.coins = (raw.coins || 0) + eco.startCoins;
+    return { ...defaults(), ...raw };
+  } catch {
+    return defaults();
+  }
+}
+
+export const Save = {
+  data: load(),
+  write() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(this.data));
+    } catch {
+      /* 저장 못 해도 게임은 계속 */
+    }
+  },
+  reset() {
+    this.data = defaults();
+    this.write();
+  },
+};

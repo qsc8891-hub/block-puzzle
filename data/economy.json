@@ -1,0 +1,41 @@
+{
+  "_note": "코인·하트·부스터·상점 숫자. 기획서의 '경제'와 '부스터' 칸을 옮긴 것. 바꾸면 게임에 바로 반영된다.",
+  "startCoins": 300,
+  "hearts": { "max": 5, "regenMinutes": 30, "refillCost": 300 },
+  "levelReward": { "easy": 20, "normal": 20, "hard": 40, "super": 60 },
+  "perMoveLeft": 2,
+  "continue": { "coinCosts": [300, 600, 900], "addMoves": 5 },
+  "freeOnUnlock": 3,
+  "boosters": {
+    "rocket":  { "name": "로켓 시작",     "when": "pre", "unlock": 8,  "price": 250, "desc": "판에 로켓을 놓고 시작해요.\n로켓이 든 줄을 지우면\n가로·세로 한 줄이 더 지워져요." },
+    "plus3":   { "name": "블록 +3",       "when": "pre", "unlock": 16, "price": 200, "desc": "쓸 수 있는 블록이\n3개 늘어나요." },
+    "small":   { "name": "작은 조각",     "when": "pre", "unlock": 24, "price": 200, "desc": "처음 6개 블록이\n작은 조각(1~3칸)으로 나와요." },
+    "hammer":  { "name": "망치",          "when": "in",  "unlock": 6,  "price": 150, "desc": "칸 하나를 깨뜨려요.\n나무 상자에도 쓸 수 있어요." },
+    "shuffle": { "name": "바꾸기",        "when": "in",  "unlock": 12, "price": 200, "desc": "지금 나온 블록을\n새로 바꿔요." },
+    "undo":    { "name": "되돌리기",      "when": "in",  "unlock": 18, "price": 150, "desc": "마지막 한 수를\n취소해요." },
+    "line":    { "name": "한 줄 지우기",  "when": "in",  "unlock": 30, "price": 300, "desc": "고른 가로줄이나 세로줄\n하나를 지워요." }
+  },
+  "smallPieces": ["1", "2h", "2v", "3h", "3v", "l3a", "l3b", "l3c", "l3d"],
+  "smallCount": 6,
+  "rocketCellPoints": 10,
+  "chest": {
+    "every": 5, "coins": 50, "boosters": 1,
+    "chapterEvery": 20, "chapterCoins": 300, "chapterBoosters": 3
+  },
+  "winStreak": [
+    {},
+    { "rocket": 1 },
+    { "rocket": 1, "hammer": 1 },
+    { "rocket": 2, "hammer": 1 }
+  ],
+  "ads": { "perDay": 3, "coins": 50 },
+  "shop": {
+    "coinPacks": [
+      { "coins": 500,  "price": "1,200원" },
+      { "coins": 1200, "price": "2,500원", "tag": "인기" },
+      { "coins": 3000, "price": "5,900원" },
+      { "coins": 7000, "price": "12,000원", "tag": "최고 이득" }
+    ],
+    "noAds": { "price": "5,900원" }
+  }
+}

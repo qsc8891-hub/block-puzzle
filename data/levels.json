@@ -1,0 +1,692 @@
+{
+ "levels": [
+  {
+   "id": 1,
+   "difficulty": "easy",
+   "seed": 1009,
+   "pool": "easy",
+   "moves": 6,
+   "goals": {
+    "gem": 3
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "bbgb..bg",
+    "gbbb..bb"
+   ],
+   "firstPieces": [
+    "sq2",
+    "2v",
+    "1"
+   ],
+   "tip": "블록을 끌어다 빈칸에 놓아\n가로줄을 꽉 채워 보세요!",
+   "_rate": 100,
+   "_target": 99
+  },
+  {
+   "id": 2,
+   "difficulty": "easy",
+   "seed": 2018,
+   "pool": "easy",
+   "moves": 6,
+   "goals": {
+    "gem": 3
+   },
+   "board": [
+    "gb......",
+    "bb......",
+    "bb......",
+    "........",
+    "........",
+    "gb......",
+    "bb......",
+    "bg......"
+   ],
+   "firstPieces": [
+    "sq2",
+    "3h",
+    "2v"
+   ],
+   "tip": "세로줄도 꽉 차면 지워져요.",
+   "_rate": 100,
+   "_target": 99
+  },
+  {
+   "id": 3,
+   "difficulty": "easy",
+   "seed": 3027,
+   "pool": "easy",
+   "moves": 26,
+   "goals": {
+    "score": 150
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "........"
+   ],
+   "tip": "줄을 지우면 점수가 올라요.\n여러 줄을 한 번에 지우면 훨씬 커요!",
+   "_rate": 99,
+   "_target": 98
+  },
+  {
+   "id": 4,
+   "difficulty": "easy",
+   "seed": 4036,
+   "pool": "easy",
+   "moves": 37,
+   "goals": {
+    "gem": 4
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "bbg..gbb",
+    ".b....b.",
+    ".bg..gb."
+   ],
+   "_rate": 98,
+   "_target": 98
+  },
+  {
+   "id": 5,
+   "difficulty": "easy",
+   "seed": 5045,
+   "pool": "easy",
+   "moves": 6,
+   "goals": {
+    "gem": 4
+   },
+   "board": [
+    "...b....",
+    "...g....",
+    "...b....",
+    "bgb.bbgb",
+    "...b....",
+    "...b....",
+    "...g....",
+    "...b...."
+   ],
+   "firstPieces": [
+    "1",
+    "3h",
+    "2v"
+   ],
+   "tip": "가로와 세로를 한 번에 지울 수도 있어요.",
+   "_rate": 100,
+   "_target": 96
+  },
+  {
+   "id": 6,
+   "difficulty": "easy",
+   "seed": 6147,
+   "pool": "easy",
+   "moves": 27,
+   "goals": {
+    "gem": 5
+   },
+   "board": [
+    "b.g..b.b",
+    "b......g",
+    "g.b..b.b",
+    "g......b",
+    "........",
+    "g.b..b.b",
+    "b......b",
+    "..b..b.."
+   ],
+   "_rate": 94,
+   "_target": 96
+  },
+  {
+   "id": 7,
+   "difficulty": "easy",
+   "seed": 7125,
+   "pool": "easy",
+   "moves": 31,
+   "goals": {
+    "gem": 5
+   },
+   "board": [
+    "........",
+    "........",
+    ".b.gb.b.",
+    "b......g",
+    "b.bbbb.b",
+    ".bbbbbb.",
+    "..gbbb..",
+    "...gg..."
+   ],
+   "_rate": 92,
+   "_target": 95
+  },
+  {
+   "id": 8,
+   "difficulty": "easy",
+   "seed": 8134,
+   "pool": "easy",
+   "moves": 24,
+   "goals": {
+    "score": 400
+   },
+   "board": [
+    "bbb..bbb",
+    "bbb..bbb",
+    ".b....b.",
+    "........",
+    "........",
+    ".b....b.",
+    "..b..b..",
+    "bbb..bbb"
+   ],
+   "_rate": 96,
+   "_target": 94
+  },
+  {
+   "id": 9,
+   "difficulty": "easy",
+   "seed": 9081,
+   "pool": "easy",
+   "moves": 26,
+   "goals": {
+    "gem": 6
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    ".gbbgbb.",
+    ".bggbbb.",
+    "bg....bg",
+    "b......b"
+   ],
+   "_rate": 93,
+   "_target": 93
+  },
+  {
+   "id": 10,
+   "difficulty": "easy",
+   "seed": 10307,
+   "pool": "normal",
+   "moves": 27,
+   "goals": {
+    "gem": 6
+   },
+   "board": [
+    "...bb...",
+    "b..gg..g",
+    "........",
+    "g......g",
+    "........",
+    ".g....b.",
+    "........",
+    "b......b"
+   ],
+   "_rate": 82,
+   "_target": 85
+  },
+  {
+   "id": 11,
+   "difficulty": "normal",
+   "seed": 11099,
+   "pool": "normal",
+   "moves": 20,
+   "goals": {
+    "wood": 4
+   },
+   "board": [
+    "........",
+    "...ww...",
+    "...ww...",
+    "........",
+    "........",
+    "........",
+    "........",
+    "........"
+   ],
+   "tip": "나무 상자는 줄과 함께 지우면 깨져요.\n상자를 모두 깨 보세요!",
+   "_rate": 79,
+   "_target": 80
+  },
+  {
+   "id": 12,
+   "difficulty": "normal",
+   "seed": 12108,
+   "pool": "normal",
+   "moves": 12,
+   "goals": {
+    "gem": 3,
+    "wood": 4
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "b.bgwbbb",
+    "b......w",
+    "gbbbgww."
+   ],
+   "_rate": 82,
+   "_target": 80
+  },
+  {
+   "id": 13,
+   "difficulty": "normal",
+   "seed": 13334,
+   "pool": "normal",
+   "moves": 39,
+   "goals": {
+    "score": 700
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "..wwww..",
+    "........",
+    "........"
+   ],
+   "_rate": 84,
+   "_target": 79
+  },
+  {
+   "id": 14,
+   "difficulty": "normal",
+   "seed": 14126,
+   "pool": "normal",
+   "moves": 28,
+   "goals": {
+    "wood": 8
+   },
+   "board": [
+    "bb.wwbww",
+    "b......b",
+    "b......w",
+    "........",
+    "........",
+    "b......w",
+    "........",
+    ".bbbbww."
+   ],
+   "_rate": 80,
+   "_target": 79
+  },
+  {
+   "id": 15,
+   "difficulty": "hard",
+   "seed": 15228,
+   "pool": "normal",
+   "moves": 26,
+   "goals": {
+    "gem": 9
+   },
+   "board": [
+    ".gggbbb.",
+    "b.bbgb.g",
+    "........",
+    ".b....b.",
+    "b.g..b.b",
+    ".bb..bg.",
+    "bbbb.gbg",
+    "...bb..."
+   ],
+   "_rate": 54,
+   "_target": 45
+  },
+  {
+   "id": 16,
+   "difficulty": "normal",
+   "seed": 16237,
+   "pool": "normal",
+   "moves": 36,
+   "goals": {
+    "wood": 6
+   },
+   "board": [
+    "b......b",
+    ".b....w.",
+    ".w....w.",
+    "b..bb..b",
+    ".bwbwbb.",
+    "b......b",
+    "..b..b..",
+    "..w..b.."
+   ],
+   "_rate": 70,
+   "_target": 78
+  },
+  {
+   "id": 17,
+   "difficulty": "normal",
+   "seed": 17277,
+   "pool": "normal",
+   "moves": 23,
+   "goals": {
+    "gem": 5,
+    "wood": 6
+   },
+   "board": [
+    "........",
+    "........",
+    "...vw...",
+    "..v..w..",
+    "........",
+    "..gvgw..",
+    "........",
+    "........"
+   ],
+   "tip": "상자 안에 보석이 숨어 있기도 해요.",
+   "_rate": 79,
+   "_target": 78
+  },
+  {
+   "id": 18,
+   "difficulty": "normal",
+   "seed": 18286,
+   "pool": "normal",
+   "moves": 43,
+   "goals": {
+    "score": 900
+   },
+   "board": [
+    "..b..b..",
+    "b..bb..b",
+    "b..bb..b",
+    "b......b",
+    "..b..b..",
+    "b.b..b.b",
+    "...bb...",
+    "b.b..b.b"
+   ],
+   "_rate": 71,
+   "_target": 77
+  },
+  {
+   "id": 19,
+   "difficulty": "normal",
+   "seed": 19357,
+   "pool": "normal",
+   "moves": 17,
+   "goals": {
+    "gem": 7
+   },
+   "board": [
+    "...bg...",
+    "...bg...",
+    "........",
+    "...bb...",
+    "..gbgg..",
+    "........",
+    "..bbgg..",
+    "........"
+   ],
+   "_rate": 74,
+   "_target": 77
+  },
+  {
+   "id": 20,
+   "difficulty": "super",
+   "seed": 20304,
+   "pool": "hard",
+   "moves": 21,
+   "goals": {
+    "gem": 7,
+    "wood": 8
+   },
+   "board": [
+    "........",
+    "........",
+    "g..bw..g",
+    ".g....w.",
+    "........",
+    "........",
+    ".v.wv.w.",
+    "g..ww..g"
+   ],
+   "_rate": 31,
+   "_target": 30
+  },
+  {
+   "id": 21,
+   "difficulty": "normal",
+   "seed": 21189,
+   "pool": "normal",
+   "moves": 19,
+   "goals": {
+    "gem": 7
+   },
+   "board": [
+    "...bg...",
+    "........",
+    "bbbb.gbg",
+    "b.g..g.g",
+    "........",
+    "b.b..g.b",
+    "bb....bb",
+    "........"
+   ],
+   "_rate": 78,
+   "_target": 76
+  },
+  {
+   "id": 22,
+   "difficulty": "normal",
+   "seed": 22322,
+   "pool": "normal",
+   "moves": 39,
+   "goals": {
+    "wood": 9
+   },
+   "board": [
+    "...ww...",
+    "........",
+    "........",
+    "w......w",
+    "w......w",
+    "........",
+    "..wbwb..",
+    "...wb..."
+   ],
+   "_rate": 77,
+   "_target": 76
+  },
+  {
+   "id": 23,
+   "difficulty": "normal",
+   "seed": 23269,
+   "pool": "normal",
+   "moves": 18,
+   "goals": {
+    "gem": 6,
+    "wood": 6
+   },
+   "board": [
+    "b......g",
+    "..w..b..",
+    "..v..w..",
+    "b.g..g.w",
+    "........",
+    "..b..b..",
+    "..w..b..",
+    "..g..v.."
+   ],
+   "_rate": 73,
+   "_target": 75
+  },
+  {
+   "id": 24,
+   "difficulty": "normal",
+   "seed": 24216,
+   "pool": "normal",
+   "moves": 48,
+   "goals": {
+    "score": 1100
+   },
+   "board": [
+    "bb....bb",
+    "bbw..bbb",
+    "bbb..bbb",
+    "........",
+    "........",
+    "w.b..w.b",
+    ".bw..bb.",
+    "b......b"
+   ],
+   "_rate": 73,
+   "_target": 75
+  },
+  {
+   "id": 25,
+   "difficulty": "hard",
+   "seed": 25225,
+   "pool": "hard",
+   "moves": 23,
+   "goals": {
+    "wood": 12
+   },
+   "board": [
+    ".b.bw.b.",
+    "ww....vv",
+    "w......w",
+    "w......w",
+    ".b....w.",
+    ".w....w.",
+    ".b....b.",
+    "...bb..."
+   ],
+   "_rate": 46,
+   "_target": 42
+  },
+  {
+   "id": 26,
+   "difficulty": "normal",
+   "seed": 26358,
+   "pool": "normal",
+   "moves": 24,
+   "goals": {
+    "gem": 8
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    ".b.bg.g.",
+    ".bggbbb.",
+    "gbg..ggb",
+    "b......b"
+   ],
+   "_rate": 71,
+   "_target": 74
+  },
+  {
+   "id": 27,
+   "difficulty": "normal",
+   "seed": 27336,
+   "pool": "normal",
+   "moves": 31,
+   "goals": {
+    "gem": 4,
+    "wood": 5
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "w......b",
+    ".g.gw.b.",
+    "bwbb.wgg",
+    ".w....b."
+   ],
+   "_rate": 70,
+   "_target": 74
+  },
+  {
+   "id": 28,
+   "difficulty": "normal",
+   "seed": 28283,
+   "pool": "normal",
+   "moves": 17,
+   "goals": {
+    "wood": 10
+   },
+   "board": [
+    "........",
+    "........",
+    "...bw...",
+    "b.bbvv.w",
+    "wwb..bbw",
+    "...wb...",
+    "........",
+    "...ww..."
+   ],
+   "_rate": 71,
+   "_target": 73
+  },
+  {
+   "id": 29,
+   "difficulty": "normal",
+   "seed": 29478,
+   "pool": "normal",
+   "moves": 42,
+   "goals": {
+    "gem": 8
+   },
+   "board": [
+    "........",
+    ".b....b.",
+    "........",
+    "...gg...",
+    "g......g",
+    "........",
+    ".g....g.",
+    "..g..g.."
+   ],
+   "_rate": 71,
+   "_target": 73
+  },
+  {
+   "id": 30,
+   "difficulty": "super",
+   "seed": 30270,
+   "pool": "hard",
+   "moves": 32,
+   "goals": {
+    "gem": 8,
+    "wood": 11
+   },
+   "board": [
+    "........",
+    "..g..w..",
+    "..w..b..",
+    "wv....wb",
+    "bg....wg",
+    "b.v..w.w",
+    ".bvwgbb.",
+    "...gb..."
+   ],
+   "_rate": 33,
+   "_target": 27
+  }
+ ],
+ "_note": "레벨 목록. board 글자: . 빈칸 / b 블록 / g 보석 든 블록 / w 나무 상자 / v 보석 든 나무 상자. moves = 쓸 수 있는 블록 수. _rate = 자동 플레이 첫 시도 성공률(%). npm run levels로 다시 만든다."
+}

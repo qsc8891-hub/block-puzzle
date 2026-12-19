@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "puzzle", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5281 },
+    { "name": "domino", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "/Users/qsc8891/도미노", "run", "dev"], "port": 5282 }
+  ]
+}
