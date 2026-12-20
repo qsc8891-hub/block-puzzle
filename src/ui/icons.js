@@ -366,6 +366,23 @@ function heart(ctx) {
   circle(ctx, 44, 30, 3);
   fill(ctx, 'rgba(255,255,255,0.8)');
 }
+// 무한 하트: 하트 위에 흰 ∞
+function infPath(ctx, cx, cy, w, h) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.bezierCurveTo(cx + w * 0.25, cy - h, cx + w * 0.5, cy - h, cx + w * 0.5, cy);
+  ctx.bezierCurveTo(cx + w * 0.5, cy + h, cx + w * 0.25, cy + h, cx, cy);
+  ctx.bezierCurveTo(cx - w * 0.25, cy - h, cx - w * 0.5, cy - h, cx - w * 0.5, cy);
+  ctx.bezierCurveTo(cx - w * 0.5, cy + h, cx - w * 0.25, cy + h, cx, cy);
+}
+function heartInf(ctx) {
+  heart(ctx);
+  ctx.lineCap = 'round';
+  infPath(ctx, 48, 52, 52, 13);
+  stroke(ctx, '#8a1030', 13);
+  infPath(ctx, 48, 52, 52, 13);
+  stroke(ctx, '#ffffff', 6.5);
+}
 function star(ctx) {
   starPath(ctx, 48, 52, 44, 20);
   stroke(ctx, '#9a5200', 7);
@@ -745,7 +762,7 @@ function line(ctx) {
 }
 
 const DRAW = {
-  coin, heart, star, chest, gear, plus, close, ad, lock,
+  coin, heart, heartInf, star, chest, gear, plus, close, ad, lock,
   map, classic, trophy, shop, palette,
   rocket, plus3, small, hammer, shuffle, undo, line,
   rocketMark: rocket,

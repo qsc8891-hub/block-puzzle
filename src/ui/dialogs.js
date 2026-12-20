@@ -4,6 +4,7 @@ import { icon, GOAL_TEX } from './icons.js';
 import * as E from '../game/economy.js';
 import { Sound } from '../game/sound.js';
 import { Save } from '../save.js';
+import { rewardAd } from '../platform/index.js';
 
 // 새 장애물 소개 (레벨 isNew)
 const NEW_OBSTACLE = { ice: ['ice2', '얼음'], vine: ['vine', '덩굴'], stone: ['stone', '돌'], timer: ['tbomb', '시한폭탄'] };
@@ -170,14 +171,14 @@ export function showBuyBooster(scene, id, onBought) {
   return pop;
 }
 
-// 하트가 없을 때
+// 하트가 없을 때 (또는 모자랄 때): 코인으로 가득 채우기 · 광고 보고 하트 1개
 export function showHearts(scene, onChange) {
-  const pop = popup(scene, 440, 470, 1500, { title: '하트가 없어요', onClose: () => {} });
+  const pop = popup(scene, 440, 560, 1500, { title: '하트가 없어요', onClose: () => {} });
   const P = pop.panel;
-  P.add(icon(scene, 0, -100, 'heart', 130));
-  const t = text(scene, 0, -100, '0', 46, '#ffffff', { stroke: '#8a1530', strokeThickness: 8 });
+  P.add(icon(scene, 0, -150, 'heart', 130));
+  const t = text(scene, 0, -150, '0', 46, '#ffffff', { stroke: '#8a1530', strokeThickness: 8 });
   P.add(t);
-  const timer = text(scene, 0, 0, '', 22, '#c9d0ff');
+  const timer = text(scene, 0, -50, '', 22, '#c9d0ff');
   P.add(timer);
   const tick = () => {
     const h = E.hearts();
@@ -187,8 +188,8 @@ export function showHearts(scene, onChange) {
   tick();
   const ev = scene.time.addEvent({ delay: 500, loop: true, callback: tick });
   pop.once('destroy', () => ev.remove());
-  P.add(text(scene, 0, 50, '하트는 레벨에서 졌을 때만 줄어요', 17, '#8d96d0', { weight: 'normal' }));
-  P.add(button(scene, 0, 140, 300, 76, String(E.ECO.hearts.refillCost), UI_COLORS.green, () => {
+  P.add(text(scene, 0, -4, '하트는 레벨에서 졌을 때만 줄어요', 17, '#8d96d0', { weight: 'normal' }));
+  P.add(button(scene, 0, 86, 300, 76, String(E.ECO.hearts.refillCost), UI_COLORS.green, () => {
     if (E.hearts().n >= E.ECO.hearts.max) return pop.close();
     if (!E.spendCoins(E.ECO.hearts.refillCost)) {
       Sound.invalid();
@@ -198,6 +199,17 @@ export function showHearts(scene, onChange) {
     Sound.win();
     pop.close(() => onChange?.());
   }, { icon: 'coin', size: 30, sub: '하트 가득 채우기' }));
+  const ha = E.ECO.ads.heart;
+  const left = E.adsLeft('heart');
+  P.add(button(scene, 0, 176, 300, 70, `하트 ${ha.hearts}개`, left ? 0x8a5cff : 0x5a628a, () => {
+    if (E.hearts().n >= E.ECO.hearts.max) return pop.close();
+    if (E.adsLeft('heart') <= 0) return toast(scene, '오늘 광고 하트를 다 받았어요', 820, 3000);
+    pop.close(() => rewardAd(scene, () => {
+      E.useAd('heart');
+      E.addHearts(ha.hearts);
+      showReward(scene, '광고 보상', { hearts: ha.hearts }, () => onChange?.(), 'heart');
+    }));
+  }, { icon: 'ad', size: 26, sub: `광고 보기 · 오늘 ${left}/${ha.perDay}` }));
   return pop;
 }
 
@@ -238,25 +250,41 @@ export function fakePay(scene, price, onDone) {
   scene.time.delayedCall(1000, () => pop.close(onDone));
 }
 
-// 보상 받기 창 (상자, 광고 보상). rewards = { coins, boosters: { id: n } }
-export function showReward(scene, title, rewards, onDone, iconName = 'chest') {
+// 보상 받기 창 (상자, 광고 보상, 산 상품). rewards = { coins, boosters: { id: n }, infinite: 분, hearts: n }
+// opts.double = { left, onAd(onFail) } → '광고 보고 2배' 단추 (상자 보상). 광고가 안 되면 onFail = 이 창을 다시 띄움
+export function showReward(scene, title, rewards, onDone, iconName = 'chest', opts = {}) {
   const items = [];
-  if (rewards.coins) items.push(['coin', `+${rewards.coins}`]);
+  if (rewards.coins) items.push(['coin', `+${rewards.coins.toLocaleString()}`]);
   for (const [id, n] of Object.entries(rewards.boosters || {})) items.push([id, `+${n}`]);
-  const pop = popup(scene, 440, 430, 2500, { title, titleColor: 0x7a5cff });
+  if (rewards.hearts) items.push(['heart', `+${rewards.hearts}`]);
+  if (rewards.infinite) items.push(['heartInf', E.fmtMinutes(rewards.infinite)]);
+  const per = items.length > 4 ? 88 : 110;
+  const W = Math.max(440, items.length * per + 50);
+  const dbl = opts.double;
+  const pop = popup(scene, W, dbl ? 510 : 430, 2500, { title, titleColor: 0x7a5cff });
   const P = pop.panel;
   const ic = icon(scene, 0, -100, iconName, 120);
   P.add(ic);
   ic.setScale(ic.scaleX * 0.3);
   scene.tweens.add({ targets: ic, scale: ic.scaleX / 0.3, duration: 420, ease: 'Back.Out' });
-  let x = -((items.length - 1) * 110) / 2;
+  const box = per - 14;
+  let x = -((items.length - 1) * per) / 2;
   for (const [name, label] of items) {
-    P.add(card(scene, x, 30, 96, 96, 0x1b2150));
+    P.add(card(scene, x, 30, box, 96, 0x1b2150));
     P.add(icon(scene, x, 18, name, 58));
-    P.add(text(scene, x, 62, label, 20, '#ffe28a', { stroke: '#070920', strokeThickness: 4 }));
-    x += 110;
+    P.add(text(scene, x, 62, label, label.length > 4 ? 16 : 20, '#ffe28a', { stroke: '#070920', strokeThickness: 4 }));
+    x += per;
   }
   Sound.win();
+  if (dbl) {
+    // 광고 보고 2배: 광고를 끝까지 보면 같은 것을 한 번 더 주고, 두 배가 된 창을 다시 띄움
+    P.add(button(scene, 0, 140, 300, 70, '광고 보고 2배', 0x8a5cff, () => {
+      if (dbl.left <= 0) return toast(scene, '오늘 두 배 받기를 다 썼어요', 820, 3000);
+      pop.close(() => dbl.onAd(() => showReward(scene, title, rewards, onDone, iconName, opts)));
+    }, { icon: 'ad', size: 26, sub: `오늘 ${dbl.left}번 남음` }));
+    P.add(button(scene, 0, 222, 200, 56, '받기', UI_COLORS.green, () => pop.close(onDone), { size: 24 }));
+    return pop;
+  }
   P.add(button(scene, 0, 150, 220, 64, '받기', UI_COLORS.green, () => pop.close(onDone), { size: 28 }));
   return pop;
 }

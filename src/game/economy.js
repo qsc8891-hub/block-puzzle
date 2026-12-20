@@ -12,10 +12,36 @@ const REGEN = eco.hearts.regenMinutes * 60 * 1000;
 
 // ---------- 하트 ----------
 
-// 시간이 지난 만큼 하트를 채우고 { n, max, msToNext } 를 돌려준다
+// 무한 하트: 남은 시간(ms). 이 동안은 져도 하트가 안 줄어든다.
+export function infiniteLeft(now = Date.now()) {
+  return Math.max(0, (S().infiniteUntil || 0) - now);
+}
+
+// 무한 하트를 더한다 (이미 있으면 남은 시간 뒤에 이어 붙임)
+export function addInfinite(min) {
+  if (!min) return;
+  const now = Date.now();
+  S().infiniteUntil = Math.max(now, S().infiniteUntil || 0) + min * 60 * 1000;
+  Save.write();
+}
+
+// "1시간", "30분", "2시간 30분"
+export function fmtMinutes(min) {
+  const h = Math.floor(min / 60), m = min % 60;
+  return [h ? `${h}시간` : '', m ? `${m}분` : ''].filter(Boolean).join(' ');
+}
+
+// 시간이 지난 만큼 하트를 채우고 { n, max, msToNext, inf } 를 돌려준다 (inf = 무한 하트 남은 ms)
 export function hearts(now = Date.now()) {
   const d = S();
   const max = eco.hearts.max;
+  const real = countHearts(d, max, now); // 무한 하트 동안에도 진짜 하트는 계속 찬다
+  const inf = infiniteLeft(now);
+  if (inf > 0) return { ...real, n: max, msToNext: 0, inf };
+  return { ...real, inf: 0 };
+}
+
+function countHearts(d, max, now) {
   if (d.hearts >= max) {
     d.hearts = max;
     return { n: max, max, msToNext: 0 };
@@ -31,12 +57,27 @@ export function hearts(now = Date.now()) {
   return { n: d.hearts, max, msToNext: REGEN - (now - d.heartAt) };
 }
 
-export function loseHeart() {
+// 졌을 때. free = 판을 시작할 때 무한 하트였음 → 안 줄어듦. 줄었으면 true.
+export function loseHeart(free = false) {
   const h = hearts();
   const d = S();
+  if (free || h.inf > 0) {
+    d.winStreak = 0;
+    Save.write();
+    return false;
+  }
   if (h.n >= h.max) d.heartAt = Date.now();
   d.hearts = Math.max(0, h.n - 1);
   d.winStreak = 0;
+  Save.write();
+  return true;
+}
+
+export function addHearts(n) {
+  const d = S();
+  const h = countHearts(d, eco.hearts.max, Date.now());
+  d.hearts = Math.min(h.max, h.n + n);
+  if (d.hearts >= h.max) d.heartAt = 0;
   Save.write();
 }
 
@@ -49,7 +90,9 @@ export function refillHearts() {
 
 export function fmtTime(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  if (h) return `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
 }
 
 // ---------- 코인 ----------
@@ -149,51 +192,76 @@ export function addWin() {
 }
 
 // ---------- 광고 (하루 횟수) ----------
+// kind: 'shop' = 상점 코인·부스터, 'heart' = 하트 받기, 'double' = 상자 두 배
 
 const today = () => new Date().toISOString().slice(0, 10);
+const adLimit = (kind) => (kind === 'shop' ? eco.ads.perDay : eco.ads[kind].perDay);
 
-export function adsLeft() {
+export function adsLeft(kind = 'shop') {
   const d = S();
   if (d.adDay !== today()) {
     d.adDay = today();
-    d.adCount = 0;
+    d.adCounts = {};
   }
-  return Math.max(0, eco.ads.perDay - d.adCount);
+  d.adCounts ||= {};
+  return Math.max(0, adLimit(kind) - (d.adCounts[kind] || 0));
 }
 
-export function useAd() {
-  if (adsLeft() <= 0) return false;
-  S().adCount++;
+export function useAd(kind = 'shop') {
+  if (adsLeft(kind) <= 0) return false;
+  S().adCounts[kind] = (S().adCounts[kind] || 0) + 1;
   Save.write();
   return true;
 }
 
 // ---------- 결제 (구글 플레이) ----------
+// 상품: 시작 묶음(한 번만) · 묶음 상품 · 코인 묶음. 모두 data/economy.json shop.
+export const PRODUCTS = [eco.shop.starter, ...eco.shop.bundles, ...eco.shop.coinPacks];
+export const productOf = (id) => PRODUCTS.find((p) => p.id === id);
+
+// 상품 안에 든 것 (보상 창 모양)
+export function contentsOf(id) {
+  const p = productOf(id) || {};
+  const out = {};
+  if (p.coins) out.coins = p.coins;
+  if (p.boosters) out.boosters = { ...p.boosters };
+  if (p.infiniteMin) out.infinite = p.infiniteMin;
+  return out;
+}
+
+export function starterBought() {
+  return !!S().starterBought;
+}
+
+// 상품 안에 든 것을 준다 → 보상 창에 그대로 넘기는 { coins, boosters, infinite(분) }
+export function giveBundle(p) {
+  const got = {};
+  if (p.coins) {
+    S().coins = coins() + p.coins;
+    got.coins = p.coins;
+  }
+  if (p.boosters) {
+    for (const [id, n] of Object.entries(p.boosters)) S().boosters[id] = count(id) + n;
+    got.boosters = { ...p.boosters };
+  }
+  if (p.infiniteMin) {
+    addInfinite(p.infiniteMin);
+    got.infinite = p.infiniteMin;
+  }
+  return got;
+}
+
 // 산 상품을 준다. 같은 영수증(token)은 한 번만 (앱이 결제 중에 꺼졌다 켜져서 다시 물어봐도 두 번 안 줌).
-// 돌려주는 값: { coins } 또는 { noAds: true }, 이미 준 것이면 null
+// 돌려주는 값: 받은 것 { coins, boosters, infinite }, 이미 준 것이면 null
 export function grantPurchase(id, token) {
   const d = S();
   d.paid ||= [];
   if (token && d.paid.includes(token)) return null;
-  let got = null;
-  const pack = eco.shop.coinPacks.find((p) => p.id === id);
-  if (pack) {
-    d.coins = coins() + pack.coins;
-    got = { coins: pack.coins };
-  } else if (id === eco.shop.noAds.id) {
-    if (d.noAds) return null;
-    d.noAds = true;
-    got = { noAds: true };
-  }
-  if (!got) return null;
+  const p = productOf(id);
+  if (!p) return null;
+  const got = giveBundle(p);
+  if (p === eco.shop.starter) d.starterBought = true;
   if (token) d.paid = [...d.paid, token].slice(-50);
   Save.write();
   return got;
-}
-
-// 광고 없애기를 환불받았으면 다시 광고를 켠다
-export function revokeNoAds() {
-  if (!S().noAds) return;
-  S().noAds = false;
-  Save.write();
 }

@@ -65,6 +65,7 @@ export class GameScene extends Phaser.Scene {
     // level: 지도 레벨 / daily: 오늘의 퍼즐 (하트를 안 씀) / classic: 끝없이
     this.level = this.mode === 'level' ? LEVELS.find((l) => l.id === this.levelId) : this.mode === 'daily' ? Daily.puzzle() : null;
     this.daily = this.mode === 'daily';
+    this.freeLife = E.hearts().inf > 0; // 무한 하트일 때 시작한 판은 져도 하트가 안 줄어듦
     if (this.mode === 'level' && !this.level) this.level = LEVELS[0];
     this.pg = new PuzzleGame({ level: this.level, pieces: PIECES, seed: (Date.now() & 0xffffff) + 1 });
     this.coinContinues = 0;
@@ -1149,8 +1150,26 @@ export class GameScene extends Phaser.Scene {
     };
     this.time.delayedCall(900 + shownLeft * 120, () => {
       banner.destroy();
-      if (chest) showReward(this, chest.big ? '큰 보물 상자!' : '보물 상자!', chest.rewards, showResult);
+      if (chest) this.showChest(chest, showResult);
       else showResult();
+    });
+  }
+
+  // 보물 상자 보상 + '광고 보고 2배' (끝까지 보면 같은 것을 한 번 더)
+  showChest(chest, onDone) {
+    const title = chest.big ? '큰 보물 상자!' : '보물 상자!';
+    const r = chest.rewards;
+    showReward(this, title, r, onDone, 'chest', {
+      double: {
+        left: E.adsLeft('double'),
+        onAd: (onFail) => rewardAd(this, () => {
+          E.useAd('double');
+          E.addCoins(r.coins || 0);
+          for (const [id, n] of Object.entries(r.boosters || {})) E.addBooster(id, n);
+          const twice = { coins: (r.coins || 0) * 2, boosters: Object.fromEntries(Object.entries(r.boosters || {}).map(([id, n]) => [id, n * 2])) };
+          showReward(this, '두 배!', twice, onDone, 'chest');
+        }, onFail),
+      },
     });
   }
 
@@ -1256,13 +1275,13 @@ export class GameScene extends Phaser.Scene {
       pop.panel.add(button(this, 0, 110, 200, 54, '지도로', UI_COLORS.blue, () => this.goMap(), { size: 22 }));
       return;
     }
-    E.loseHeart();
+    const lost = E.loseHeart(this.freeLife);
     const pop = popup(this, 430, 420, 1000, { title: '레벨 실패', titleColor: 0x3f9cff });
     const P = pop.panel;
-    const hi = icon(this, 0, -90, 'heart', 120);
+    const hi = icon(this, 0, -90, lost ? 'heart' : 'heartInf', 120);
     P.add(hi);
-    P.add(text(this, 0, -90, String(E.hearts().n), 44, '#ffffff', { stroke: '#8a1530', strokeThickness: 8 }));
-    P.add(text(this, 0, -10, '하트 1개를 잃었어요', 22, '#ff9aa6'));
+    if (lost) P.add(text(this, 0, -90, String(E.hearts().n), 44, '#ffffff', { stroke: '#8a1530', strokeThickness: 8 }));
+    P.add(text(this, 0, -10, lost ? '하트 1개를 잃었어요' : '무한 하트라 하트를 안 잃어요', 22, lost ? '#ff9aa6' : '#5df29a'));
     this.tweens.add({ targets: hi, scale: hi.scaleX * 0.85, duration: 120, yoyo: true, repeat: 1 });
     P.add(button(this, 0, 74, 280, 70, '다시 하기', UI_COLORS.green, () => {
       if (E.hearts().n <= 0) return showHearts(this);
@@ -1277,11 +1296,12 @@ export class GameScene extends Phaser.Scene {
     if (this.target) this.exitTarget();
     const pop = popup(this, 430, 380, 1500, { title: '나갈까요?', titleColor: 0x3f9cff, onClose: () => {} });
     const P = pop.panel;
-    P.add(icon(this, 0, -70, 'heart', 100));
-    P.add(text(this, 0, 10, '지금 나가면 하트 1개를 잃어요', 21, '#ff9aa6'));
+    const free = this.freeLife || E.hearts().inf > 0;
+    P.add(icon(this, 0, -70, free ? 'heartInf' : 'heart', 100));
+    P.add(text(this, 0, 10, free ? '무한 하트라 하트는 안 잃어요' : '지금 나가면 하트 1개를 잃어요', 21, free ? '#5df29a' : '#ff9aa6'));
     P.add(button(this, 0, 90, 260, 66, '계속하기', UI_COLORS.green, () => pop.close(), { size: 26 }));
     P.add(button(this, 0, 166, 200, 52, '나가기', 0x5a628a, () => {
-      E.loseHeart();
+      E.loseHeart(this.freeLife);
       this.goMap();
     }, { size: 22 }));
   }

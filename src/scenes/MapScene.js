@@ -106,7 +106,8 @@ export class MapScene extends Phaser.Scene {
     this.heartPill = pill(this, 100, 50, 160, 'heart', '5', { sub: true }).setDepth(D);
     this.heartPill.setSize(160, 44).setInteractive({ useHandCursor: true }).on('pointerup', () => {
       const h = E.hearts();
-      if (h.n < h.max) showHearts(this, () => this.refresh());
+      if (h.inf > 0) toast(this, `무한 하트 ${E.fmtTime(h.inf)} 남았어요`);
+      else if (h.n < h.max) showHearts(this, () => this.refresh());
       else toast(this, '하트가 가득 찼어요');
     });
     this.coinPill = pill(this, 300, 50, 170, 'coin', '0', { color: '#ffe28a' }).setDepth(D);
@@ -117,8 +118,9 @@ export class MapScene extends Phaser.Scene {
 
   refreshTop() {
     const h = E.hearts();
-    this.heartPill.value.setText(String(h.n));
-    this.heartPill.sub.setText(h.n >= h.max ? '가득' : E.fmtTime(h.msToNext));
+    this.heartPill.value.setText(h.inf > 0 ? '∞' : String(h.n));
+    this.heartPill.icon.setTexture(h.inf > 0 ? 'ic_heartInf' : 'ic_heart');
+    this.heartPill.sub.setText(h.inf > 0 ? E.fmtTime(h.inf) : h.n >= h.max ? '가득' : E.fmtTime(h.msToNext));
     this.coinPill.value.setText(E.coins().toLocaleString());
   }
 
@@ -175,6 +177,7 @@ export class MapScene extends Phaser.Scene {
   }
 
   showTab(id) {
+    if (this.tab !== id) this.shopY = 0; // 다른 탭에서 오면 맨 위부터
     this.tab = id;
     for (const [tid, v] of Object.entries(this.tabViews)) {
       const on = tid === id;
@@ -184,6 +187,7 @@ export class MapScene extends Phaser.Scene {
       v.label.setY(on ? 34 : 30);
     }
     this.page.removeAll(true);
+    this.pageScroll = null;
     this.content.setVisible(id === 'map');
     if (this.vig) this.vig.setVisible(id === 'map');
     if (id !== 'map') {
@@ -317,7 +321,16 @@ export class MapScene extends Phaser.Scene {
   // ---------- 상점 탭 ----------
 
   page_shop() {
-    const P = this.page;
+    // 상점은 길어서 위아래로 민다: 내용은 box에 그리고, 위 띠~아래 메뉴 사이만 보이게 가린다
+    const box = this.add.container(0, 0);
+    this.page.add(box);
+    const P = box;
+    const VIEW_TOP = 86, VIEW_BOT = TAB_Y - 62;
+    const mg = this.make.graphics();
+    mg.fillStyle(0xffffff).fillRect(-400, VIEW_TOP, 1340, VIEW_BOT - VIEW_TOP);
+    box.setMask(mg.createGeometryMask());
+    box.once('destroy', () => mg.destroy());
+
     const label = (y, t) => {
       P.add(text(this, 28, y, t, 21, '#ffe28a', { ox: 0, stroke: '#070920', strokeThickness: 4 }));
       const g = this.add.graphics();
@@ -326,15 +339,66 @@ export class MapScene extends Phaser.Scene {
     };
     const tap = (x, y, w, h, fn) => {
       const z = this.add.zone(x, y, w, h).setInteractive({ useHandCursor: true });
-      z.on('pointerup', () => {
+      z.on('pointerup', (p) => {
+        if (this.dragMoved || p.worldY < VIEW_TOP || p.worldY > VIEW_BOT) return; // 밀다가 뗀 것, 가려진 곳
         Sound.button();
         fn();
       });
       P.add(z);
     };
+    const priceTag = (x, y, w, id, price) => {
+      P.add(card(this, x, y, w, 34, 0x3fd07a, { radius: 17 }));
+      P.add(text(this, x, y, priceOf(id, price), 16, '#ffffff', { stroke: '#1d5a33', strokeThickness: 3 }));
+    };
+    const tag = (x, y, t) => {
+      P.add(card(this, x, y, t.length * 15 + 22, 26, 0xff5a6a, { radius: 13 }));
+      P.add(text(this, x, y, t, 14));
+    };
+    const sale = (p) => buy(this, p.id, p.price, (got) => showReward(this, '구매 완료', got, () => this.refresh(), 'chest'));
+    let y = 120;
+
+    // 시작 묶음 (한 번만)
+    const st = E.ECO.shop.starter;
+    if (!E.starterBought()) {
+      const cy = y + 84;
+      P.add(card(this, 270, cy, 496, 176, 0x4a2a7a, { border: 0xffc93c }));
+      P.add(text(this, 270, cy - 60, st.name, 28, '#ffe28a', { stroke: '#3b1f00', strokeThickness: 6 }));
+      tag(84, cy - 74, '한 번만!');
+      const items = [['coin', st.coins.toLocaleString()], ...Object.entries(st.boosters).map(([id, n]) => [id, `×${n}`]), ['heartInf', E.fmtMinutes(st.infiniteMin)]];
+      items.forEach(([ic, t], k) => {
+        const x = 270 + (k - (items.length - 1) / 2) * 88;
+        P.add(icon(this, x, cy - 6, ic, 52));
+        P.add(text(this, x, cy + 30, t, 17, '#ffffff', { stroke: '#070920', strokeThickness: 4 }));
+      });
+      priceTag(270, cy + 64, 170, st.id, st.price);
+      tap(270, cy, 496, 176, () => sale(st));
+      y += 196;
+    }
+
+    // 묶음 상품
+    label(y, '묶음');
+    E.ECO.shop.bundles.forEach((b, k) => {
+      const x = 270 + (k - 1) * 164, cy = y + 160;
+      P.add(card(this, x, cy, 156, 264, k === 2 ? 0x4a2a7a : 0x232a66, { border: b.tag ? 0xffc93c : null }));
+      if (b.tag) tag(x, cy - 132, b.tag);
+      P.add(text(this, x, cy - 106, b.name, 19, '#ffffff', { stroke: '#070920', strokeThickness: 4 }));
+      const piles = k + 1;
+      for (let j = 0; j < piles; j++) P.add(icon(this, x + (j - (piles - 1) / 2) * 16, cy - 68 - (j % 2) * 6, 'coin', 42));
+      P.add(text(this, x, cy - 36, b.coins.toLocaleString(), 22, '#ffe28a', { stroke: '#070920', strokeThickness: 4 }));
+      Object.entries(b.boosters).forEach(([id, n], m) => {
+        const bx = x + (m % 2 ? 36 : -36), by = cy + 2 + Math.floor(m / 2) * 36;
+        P.add(icon(this, bx - 12, by, id, 34));
+        P.add(text(this, bx + 14, by + 2, `×${n}`, 16, '#ffffff', { stroke: '#070920', strokeThickness: 3 }));
+      });
+      P.add(icon(this, x - 40, cy + 74, 'heartInf', 32));
+      P.add(text(this, x - 20, cy + 75, E.fmtMinutes(b.infiniteMin), 16, '#ffb3c2', { ox: 0, stroke: '#070920', strokeThickness: 3 }));
+      priceTag(x, cy + 110, 128, b.id, b.price);
+      tap(x, cy, 156, 264, () => sale(b));
+    });
+    y += 318;
 
     // 무료 · 하트
-    label(126, '무료 · 하트');
+    label(y, '무료 · 하트');
     const adLeft = E.adsLeft();
     const free = [
       { ic: 'coin', title: `코인 ${E.ECO.ads.coins}`, sub: `광고 ${adLeft}/${E.ECO.ads.perDay}`, run: () => this.adReward('coins') },
@@ -342,83 +406,81 @@ export class MapScene extends Phaser.Scene {
       { ic: 'heart', title: '하트 가득', sub: `코인 ${E.ECO.hearts.refillCost}`, run: () => this.buyHearts() },
     ];
     free.forEach((f, k) => {
-      const x = 96 + k * 174, y = 206;
-      P.add(card(this, x, y, 160, 120, 0x232a66));
-      P.add(icon(this, x - 40, y - 12, f.ic, 60));
-      P.add(text(this, x + 26, y - 12, f.title.replace(' ', '\n'), 18, '#ffffff', { lineSpacing: 2 }));
+      const x = 96 + k * 174, fy = y + 80;
+      P.add(card(this, x, fy, 160, 120, 0x232a66));
+      P.add(icon(this, x - 40, fy - 12, f.ic, 60));
+      P.add(text(this, x + 26, fy - 12, f.title.replace(' ', '\n'), 18, '#ffffff', { lineSpacing: 2 }));
       const ad = f.ic !== 'heart';
-      P.add(card(this, x, y + 38, 136, 30, ad ? (adLeft ? 0x8a5cff : 0x4a5280) : 0x3fd07a, { radius: 15 }));
-      if (ad) P.add(icon(this, x - 44, y + 38, 'ad', 26));
-      else P.add(icon(this, x - 50, y + 38, 'coin', 24));
-      P.add(text(this, x + 10, y + 38, f.sub, 15));
-      tap(x, y, 160, 120, f.run);
+      P.add(card(this, x, fy + 38, 136, 30, ad ? (adLeft ? 0x8a5cff : 0x4a5280) : 0x3fd07a, { radius: 15 }));
+      if (ad) P.add(icon(this, x - 44, fy + 38, 'ad', 26));
+      else P.add(icon(this, x - 50, fy + 38, 'coin', 24));
+      P.add(text(this, x + 10, fy + 38, f.sub, 15));
+      tap(x, fy, 160, 120, f.run);
     });
+    y += 170;
 
     // 부스터
-    label(296, '부스터');
+    label(y, '부스터');
     const ids = Object.keys(E.BOOSTERS).sort((a, b) => E.BOOSTERS[a].unlock - E.BOOSTERS[b].unlock);
     ids.forEach((id, k) => {
       const b = E.BOOSTERS[id];
       const row = Math.floor(k / 4), col = k % 4;
       const perRow = row === 0 ? 4 : 3;
-      const x = 270 + (col - (perRow - 1) / 2) * 126, y = 372 + row * 136;
+      const x = 270 + (col - (perRow - 1) / 2) * 126, by = y + 76 + row * 136;
       const open = E.isUnlocked(id);
-      P.add(card(this, x, y, 116, 124, 0x232a66));
-      const ic = icon(this, x, y - 20, id, 62);
+      P.add(card(this, x, by, 116, 124, 0x232a66));
+      const ic = icon(this, x, by - 20, id, 62);
       P.add(ic);
-      P.add(text(this, x, y + 20, b.name, 14, '#c9d0ff'));
+      P.add(text(this, x, by + 20, b.name, 14, '#c9d0ff'));
+      const n = E.count(id);
+      if (n > 0) {
+        // 묶음으로 받은 것은 아직 안 열렸어도 숫자를 보여 준다
+        const g = this.add.graphics();
+        g.fillStyle(0x070920, 1).fillCircle(x + 42, by - 46, 16);
+        g.fillStyle(0xff5a6a, 1).fillCircle(x + 42, by - 46, 14);
+        P.add([g, text(this, x + 42, by - 46, String(n), 16)]);
+      }
       if (open) {
-        P.add(icon(this, x - 24, y + 45, 'coin', 22));
-        P.add(text(this, x - 10, y + 46, String(b.price), 17, '#ffe28a', { ox: 0 }));
-        const n = E.count(id);
-        if (n > 0) {
-          const g = this.add.graphics();
-          g.fillStyle(0x070920, 1).fillCircle(x + 42, y - 46, 16);
-          g.fillStyle(0xff5a6a, 1).fillCircle(x + 42, y - 46, 14);
-          P.add([g, text(this, x + 42, y - 46, String(n), 16)]);
-        }
-        tap(x, y, 116, 124, () => showBuyBooster(this, id, () => this.refresh()));
+        P.add(icon(this, x - 24, by + 45, 'coin', 22));
+        P.add(text(this, x - 10, by + 46, String(b.price), 17, '#ffe28a', { ox: 0 }));
+        tap(x, by, 116, 124, () => showBuyBooster(this, id, () => this.refresh()));
       } else {
         ic.setAlpha(0.3);
-        P.add(icon(this, x, y - 20, 'lock', 36));
-        P.add(text(this, x, y + 45, `레벨 ${b.unlock}`, 15, '#8d96d0'));
-        tap(x, y, 116, 124, () => toast(this, `레벨 ${b.unlock}에서 열려요`));
+        P.add(icon(this, x, by - 20, 'lock', 36));
+        P.add(text(this, x, by + 45, `레벨 ${b.unlock}`, 15, '#8d96d0'));
+        tap(x, by, 116, 124, () => toast(this, `레벨 ${b.unlock}에서 열려요`));
       }
     });
+    y += 300;
 
     // 코인 묶음
-    label(580, '코인');
+    label(y, '코인');
     E.ECO.shop.coinPacks.forEach((pk, k) => {
-      const x = 270 + (k - 1.5) * 126, y = 680;
-      P.add(card(this, x, y, 116, 150, k === 3 ? 0x4a2a7a : 0x232a66, { border: pk.tag ? 0xffc93c : null }));
+      const x = 270 + (k - 1.5) * 126, cy = y + 100;
+      P.add(card(this, x, cy, 116, 150, k === 3 ? 0x4a2a7a : 0x232a66, { border: pk.tag ? 0xffc93c : null }));
       const piles = k + 1;
       for (let j = 0; j < piles; j++) {
         const a = j - (piles - 1) / 2;
-        P.add(icon(this, x + a * 16, y - 30 - (j % 2) * 8, 'coin', 44));
+        P.add(icon(this, x + a * 16, cy - 30 - (j % 2) * 8, 'coin', 44));
       }
-      P.add(text(this, x, y + 12, pk.coins.toLocaleString(), 22, '#ffe28a', { stroke: '#070920', strokeThickness: 4 }));
-      P.add(card(this, x, y + 50, 100, 34, 0x3fd07a, { radius: 17 }));
-      P.add(text(this, x, y + 50, priceOf(pk.id, pk.price), 15, '#ffffff', { stroke: '#1d5a33', strokeThickness: 3 }));
-      if (pk.tag) {
-        P.add(card(this, x, y - 74, pk.tag.length * 15 + 22, 26, 0xff5a6a, { radius: 13 }));
-        P.add(text(this, x, y - 74, pk.tag, 14));
-      }
-      tap(x, y, 116, 150, () => buy(this, pk.id, pk.price, () => {
-        showReward(this, '구매 완료', { coins: pk.coins }, () => this.refresh(), 'coin');
-      }));
+      P.add(text(this, x, cy + 12, pk.coins.toLocaleString(), 22, '#ffe28a', { stroke: '#070920', strokeThickness: 4 }));
+      priceTag(x, cy + 50, 100, pk.id, pk.price);
+      if (pk.tag) tag(x, cy - 74, pk.tag);
+      tap(x, cy, 116, 150, () => sale(pk));
     });
+    y += 200;
 
-    // 광고 없애기
-    const y = 800;
-    P.add(card(this, 270, y, 480, 54, Save.data.noAds ? 0x1b2150 : 0x232a66, { radius: 27 }));
-    P.add(icon(this, 62, y, 'ad', 40));
-    P.add(text(this, 92, y, Save.data.noAds ? '광고 없음 (구매함)' : '광고 없애기 (보상 광고는 그대로)', 17, '#ffffff', { ox: 0 }));
-    if (!Save.data.noAds) {
-      P.add(card(this, 452, y, 96, 34, 0x3fd07a, { radius: 17 }));
-      const na = E.ECO.shop.noAds;
-      P.add(text(this, 452, y, priceOf(na.id, na.price), 15));
-      tap(270, y, 480, 54, () => buy(this, na.id, na.price, () => this.refresh()));
-    }
+    // 밀기: 내용이 화면보다 길면 그만큼만
+    const min = Math.min(0, VIEW_BOT - 10 - y);
+    this.pageScroll = { box, min };
+    box.y = Phaser.Math.Clamp(this.shopY || 0, min, 0);
+  }
+
+  setPageScroll(y) {
+    const ps = this.pageScroll;
+    if (!ps) return;
+    ps.box.y = Phaser.Math.Clamp(y, ps.min, 0);
+    this.shopY = ps.box.y;
   }
 
   adReward(kind) {
@@ -533,7 +595,7 @@ export class MapScene extends Phaser.Scene {
     const test = [
       ['레벨 모두 열기', () => { Save.data.cleared = Math.max(Save.data.cleared, LEVELS.length - 1); }],
       ['코인 +1,000', () => { Save.data.coins += 1000; }],
-      ['하트 0개로', () => { Save.data.hearts = 0; Save.data.heartAt = Date.now(); }],
+      ['하트 0개로', () => { Save.data.hearts = 0; Save.data.heartAt = Date.now(); Save.data.infiniteUntil = 0; }],
       ['처음부터 다시', () => Save.reset()],
     ];
     test.forEach(([label, fn], k) => {
@@ -799,12 +861,16 @@ export class MapScene extends Phaser.Scene {
 
   buildScroll() {
     let startY = 0, startC = 0, lastY = 0, lastT = 0, vel = 0, down = false;
+    // 지도, 또는 긴 탭 화면(상점)을 민다
+    const get = () => (this.tab === 'map' ? this.content.y : this.pageScroll.box.y);
+    const set = (y) => (this.tab === 'map' ? this.setScroll(y) : this.setPageScroll(y));
     this.input.on('pointerdown', (p) => {
-      if (this.tab !== 'map' || p.worldY < TOP_H || p.worldY > TAB_Y - 54) return;
+      if ((this.tab !== 'map' && !this.pageScroll) || p.worldY < TOP_H || p.worldY > TAB_Y - 54) return;
+      if (this._pops?.length) return; // 창이 떠 있으면 안 밈
       down = true;
       this.dragMoved = false;
       startY = lastY = p.worldY;
-      startC = this.content.y;
+      startC = get();
       lastT = p.time;
       vel = 0;
       if (this.fling) this.fling.stop();
@@ -813,7 +879,7 @@ export class MapScene extends Phaser.Scene {
       if (!down) return;
       const dy = p.worldY - startY;
       if (Math.abs(dy) > 10) this.dragMoved = true;
-      if (this.dragMoved) this.setScroll(startC + dy);
+      if (this.dragMoved) set(startC + dy);
       const dt = Math.max(1, p.time - lastT);
       vel = (p.worldY - lastY) / dt;
       lastY = p.worldY;
@@ -823,14 +889,19 @@ export class MapScene extends Phaser.Scene {
       if (!down) return;
       down = false;
       if (this.dragMoved && Math.abs(vel) > 0.2) {
-        const to = this.content.y + vel * 380;
-        const st = { y: this.content.y };
-        this.fling = this.tweens.add({ targets: st, y: to, duration: 600, ease: 'Cubic.Out', onUpdate: () => this.setScroll(st.y) });
+        const to = get() + vel * 380;
+        const st = { y: get() };
+        this.fling = this.tweens.add({ targets: st, y: to, duration: 600, ease: 'Cubic.Out', onUpdate: () => set(st.y) });
       }
       this.time.delayedCall(0, () => (this.dragMoved = false));
     };
     this.input.on('pointerup', up);
     this.input.on('pointerupoutside', up);
+    // 컴퓨터: 마우스 휠로도 민다
+    this.input.on('wheel', (p, objs, dx, dy) => {
+      if ((this.tab !== 'map' && !this.pageScroll) || this._pops?.length) return;
+      set(get() - dy * 0.6);
+    });
   }
 
   setScroll(y) {

@@ -71,7 +71,7 @@ function refit(game) {
 function lateNotice(game, got) {
   const scene = game.scene.getScenes(true).pop();
   if (!scene) return;
-  toast(scene, got.coins ? `산 코인 ${got.coins.toLocaleString()}개가 들어왔어요` : '광고 없애기가 들어왔어요');
+  toast(scene, '산 상품이 들어왔어요');
   if (scene.sys.settings.key === 'map' && !(scene._pops || []).length) scene.refresh?.();
 }
 
