@@ -38,11 +38,11 @@
   ],
   "shop": {
     "coinPacks": [
-      { "coins": 500,  "price": "1,200원" },
-      { "coins": 1200, "price": "2,500원", "tag": "인기" },
-      { "coins": 3000, "price": "5,900원" },
-      { "coins": 7000, "price": "12,000원", "tag": "최고 이득" }
+      { "id": "coins_500", "coins": 500, "price": "1,200원" },
+      { "id": "coins_1200", "coins": 1200, "price": "2,500원", "tag": "인기" },
+      { "id": "coins_3000", "coins": 3000, "price": "5,900원" },
+      { "id": "coins_7000", "coins": 7000, "price": "12,000원", "tag": "최고 이득" }
     ],
-    "noAds": { "price": "5,900원" }
+    "noAds": { "id": "remove_ads", "price": "5,900원" }
   }
 }

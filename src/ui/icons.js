@@ -86,7 +86,7 @@ export function paintBlock(ctx, x, y, s, col) {
   fill(ctx, 'rgba(255,255,255,0.75)');
 }
 
-function paintGem(ctx, x, y, s) {
+export function paintGem(ctx, x, y, s) {
   const P = (a, b) => [x + a * s, y + b * s];
   const poly = (pts, style) => {
     ctx.beginPath();

@@ -19,6 +19,10 @@
       #frame { position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100dvh; height: var(--app-h, 100dvh);
         box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
       #game { width: 100%; height: 100%; }
+      /* 안드로이드 앱: 노치·아래 버튼 줄 여백은 앱이 --safe-area-inset-* 로 알려 준다 (capacitor.config.json SystemBars) */
+      /* 폰이 게임(540×960)보다 길면 위아래가 빈다: 위는 상태 바 자리와 같은 하늘색, 아래는 탭 줄과 이어지는 진한 파랑 */
+      html.cap-android, .cap-android body { background: linear-gradient(#3a8cf0 50%, #2a62d0 50%); }
+      .cap-android #frame { height: 100%; padding: var(--safe-area-inset-top, 0px) var(--safe-area-inset-right, 0px) var(--safe-area-inset-bottom, 0px) var(--safe-area-inset-left, 0px); }
       canvas { display: block; }
     </style>
   </head>

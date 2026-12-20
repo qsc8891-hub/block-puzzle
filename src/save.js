@@ -1,7 +1,7 @@
-// 저장 (브라우저 localStorage). 나중에 앱에서는 마총사처럼 Capacitor 저장소로 옮긴다.
+// 저장 (브라우저 localStorage). 안드로이드 앱은 같은 글을 앱 저장소(Preferences)에도 한 벌 더 쓴다 (platform/android.js).
 import eco from '../data/economy.json';
 
-const KEY = 'blockpuzzle.save.v1';
+export const KEY = 'blockpuzzle.save.v1';
 
 function defaults() {
   return {
@@ -42,9 +42,12 @@ function load() {
 
 export const Save = {
   data: load(),
+  onWritten: null, // 앱: 앱 저장소에도 쓰기
   write() {
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.data));
+      const txt = JSON.stringify(this.data);
+      localStorage.setItem(KEY, txt);
+      this.onWritten?.(txt);
     } catch {
       /* 저장 못 해도 게임은 계속 */
     }

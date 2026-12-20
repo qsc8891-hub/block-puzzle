@@ -26,6 +26,8 @@
 - `data/pieces.json` — 블록 모양 37개와 난이도별 등장 비율. `data/levels.json` — 레벨 60개 (1~20 초록 숲, 21~40 푸른 바다, 41~60 노을 사막). 새 장애물은 10레벨마다: 얼음 21, 덩굴 31, 돌 41, 시한폭탄 51.
 - `src/game/theme.js` + `data/themes.json` — 테마 5개 (블록 색·판·게임 배경). 레벨을 깨거나 코인으로 삼.
 - `src/game/daily.js` + `data/daily.json` — 이벤트: 오늘의 퍼즐(날짜마다 다른 판, 하트 안 씀) + 출석 보상(7일). 보상 숫자는 `data/economy.json`.
+- `src/platform/index.js` — 광고·결제 창구 (게임 화면은 이것만 부름). 앱에서는 `src/platform/android.js`가 진짜 광고(`admob.js`, 애드몹 보상형)·결제(`billing.js`, 구글 플레이)·저장 한 벌 더·뒤로 버튼을 꽂고, 웹에서는 "광고 자리"·"결제 자리" 창. 광고 번호는 `data/app.json`(지금 구글 시험 광고), 상품 번호는 `data/economy.json shop`.
+- `android/` — 안드로이드 앱 껍데기 (마총사에서 가져옴, git에 올림). 아이콘·시작 화면은 `tools/icon.js`가 코드로 그림.
 - `scripts/make-levels.mjs` — 레벨 자동 생성 + 난이도 맞추기. `scripts/check-levels.mjs` — 성공률 다시 재기. `scripts/make-daily.mjs` — 오늘의 퍼즐 21개. `scripts/check-economy.mjs` — 코인이 얼마나 모이나.
 
 ## 명령
@@ -35,6 +37,8 @@
 - 코인 흐름 재기: `npm run economy`
 - 레벨 성공률 재기: `npm run check` (하나만: `npm run check -- 15`)
 - 배포용 파일 만들기: `npm run build`
+- 안드로이드 시험용 앱: `npm run build:android` → `apk/블록퍼즐_시험.apk` · 가짜 폰에서 켜기: `npm run android:emu` (다른 작업이 쓰는 가짜 폰은 건드리지 말 것)
+- 플레이 콘솔에 올릴 파일: `npm run build:aab` (먼저 `npm run android:key`로 서명 열쇠 한 번, 열쇠는 `~/.blockpuzzle/` — 저장소에 절대 안 올림)
 
 ## 올린 곳
 - 깃허브 저장소(공개): https://github.com/qsc8891-hub/block-puzzle

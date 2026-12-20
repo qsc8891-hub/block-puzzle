@@ -7,7 +7,8 @@ import { icon } from '../ui/icons.js';
 import { makeMapArt, sprite, makeNodeTex, SPRITES, MAP_ART } from '../ui/mapArt.js';
 import { MapWorld, CH, X0, X1 } from '../ui/mapWorld.js';
 import { canvasTex, rad, lin, rrect, fill, stroke, ellipse } from '../ui/paint.js';
-import { showLevelStart, showBuyBooster, showHearts, showNewBoosters, fakeAd, fakePay, showReward, streakLabel } from '../ui/dialogs.js';
+import { showLevelStart, showBuyBooster, showHearts, showNewBoosters, showReward, streakLabel } from '../ui/dialogs.js';
+import { rewardAd, buy, priceOf } from '../platform/index.js';
 import { LEVELS } from './GameScene.js';
 import { Save } from '../save.js';
 import * as Theme from '../game/theme.js';
@@ -397,13 +398,12 @@ export class MapScene extends Phaser.Scene {
       }
       P.add(text(this, x, y + 12, pk.coins.toLocaleString(), 22, '#ffe28a', { stroke: '#070920', strokeThickness: 4 }));
       P.add(card(this, x, y + 50, 100, 34, 0x3fd07a, { radius: 17 }));
-      P.add(text(this, x, y + 50, pk.price, 15, '#ffffff', { stroke: '#1d5a33', strokeThickness: 3 }));
+      P.add(text(this, x, y + 50, priceOf(pk.id, pk.price), 15, '#ffffff', { stroke: '#1d5a33', strokeThickness: 3 }));
       if (pk.tag) {
         P.add(card(this, x, y - 74, pk.tag.length * 15 + 22, 26, 0xff5a6a, { radius: 13 }));
         P.add(text(this, x, y - 74, pk.tag, 14));
       }
-      tap(x, y, 116, 150, () => fakePay(this, pk.price, () => {
-        E.addCoins(pk.coins);
+      tap(x, y, 116, 150, () => buy(this, pk.id, pk.price, () => {
         showReward(this, '구매 완료', { coins: pk.coins }, () => this.refresh(), 'coin');
       }));
     });
@@ -415,19 +415,16 @@ export class MapScene extends Phaser.Scene {
     P.add(text(this, 92, y, Save.data.noAds ? '광고 없음 (구매함)' : '광고 없애기 (보상 광고는 그대로)', 17, '#ffffff', { ox: 0 }));
     if (!Save.data.noAds) {
       P.add(card(this, 452, y, 96, 34, 0x3fd07a, { radius: 17 }));
-      P.add(text(this, 452, y, E.ECO.shop.noAds.price, 15));
-      tap(270, y, 480, 54, () => fakePay(this, E.ECO.shop.noAds.price, () => {
-        Save.data.noAds = true;
-        Save.write();
-        this.refresh();
-      }));
+      const na = E.ECO.shop.noAds;
+      P.add(text(this, 452, y, priceOf(na.id, na.price), 15));
+      tap(270, y, 480, 54, () => buy(this, na.id, na.price, () => this.refresh()));
     }
   }
 
   adReward(kind) {
     if (E.adsLeft() <= 0) return toast(this, '오늘 광고 보상을 다 받았어요');
     if (kind === 'booster' && !E.unlockedIds().length) return toast(this, `부스터는 레벨 ${E.BOOSTERS.hammer.unlock}에서 열려요`);
-    fakeAd(this, () => {
+    rewardAd(this, () => {
       E.useAd();
       if (kind === 'coins') {
         E.addCoins(E.ECO.ads.coins);

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">블록 퍼즐</string>
+    <string name="title_activity_main">블록 퍼즐</string>
+    <string name="package_name">com.rootforestgames.blockpuzzle</string>
+    <string name="custom_url_scheme">com.rootforestgames.blockpuzzle</string>
+</resources>

@@ -1,0 +1,17 @@
+{
+  "appId": "com.rootforestgames.blockpuzzle",
+  "appName": "블록 퍼즐",
+  "webDir": "dist-android",
+  "android": {
+    "backgroundColor": "#3a8cf0",
+    "allowMixedContent": false,
+    "captureInput": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "LIGHT",
+      "hidden": true
+    }
+  }
+}

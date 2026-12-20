@@ -1,0 +1,8 @@
+{
+  "_note": "앱(안드로이드) 설정. admob 번호는 지금 구글이 공개한 '시험 광고' 번호 — 애드몹에 이 게임을 등록하면 진짜 번호로 바꾸고 testing을 false로. 앱 번호(appId)는 android/app/src/main/AndroidManifest.xml에도 같이 바꾼다. 결제 상품 번호(id)는 data/economy.json shop에 있다 (플레이 콘솔 › 인앱 상품에 같은 번호로 만든다).",
+  "admob": {
+    "testing": true,
+    "rewardedAndroid": "ca-app-pub-3940256099942544/5224354917",
+    "loadTimeoutSec": 12
+  }
+}

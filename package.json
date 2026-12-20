@@ -10,12 +10,23 @@
     "levels": "node scripts/make-levels.mjs",
     "check": "node scripts/check-levels.mjs",
     "economy": "node scripts/check-economy.mjs",
-    "daily": "node scripts/make-daily.mjs"
+    "daily": "node scripts/make-daily.mjs",
+    "build:android": "node scripts/build-android.mjs",
+    "build:aab": "node scripts/build-aab.mjs",
+    "android:key": "node scripts/android-key.mjs",
+    "android:emu": "node scripts/android-emu.mjs"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^8.5.1",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/preferences": "^8.0.1",
+    "@capgo/native-purchases": "^8.11.2",
     "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "vite": "^8.3.5"
   }
 }

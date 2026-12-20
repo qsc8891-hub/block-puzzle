@@ -445,6 +445,14 @@ export function popup(scene, w, h, depth = 1000, opts = {}) {
     scene.tweens.add({ targets: dimmer, alpha: 0, duration: 160, onComplete: () => { layer.destroy(); cb?.(); } });
   };
   if (opts.onClose) panel.add(iconButton(scene, w / 2 - 14, -h / 2 + 14, 52, 'close', () => layer.close(opts.onClose), { plate: false, iconScale: 1 }));
+  // 안드로이드 뒤로 버튼: 맨 위 창의 back을 부른다 (닫기 X가 있는 창 = 닫기, opts.onBack = 그 일, 둘 다 없으면 아무 일 없음)
+  const back = opts.onBack || (opts.onClose ? () => layer.close(opts.onClose) : null);
+  layer.back = () => (back && !layer.closing ? (back(), true) : false);
+  (scene._pops ||= []).push(layer);
+  layer.once('destroy', () => {
+    const k = scene._pops.indexOf(layer);
+    if (k >= 0) scene._pops.splice(k, 1);
+  });
   return layer;
 }
 

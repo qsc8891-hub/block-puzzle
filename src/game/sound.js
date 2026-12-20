@@ -6,6 +6,7 @@ let ctx = null;
 let noiseBuf = null;
 let master = null; // 마른 소리
 let wet = null; // 울림으로 보내는 소리
+let hold = false; // holdSound: 광고 보는 동안 멈춤
 
 function makeImpulse(a, sec = 1.4) {
   const len = Math.floor(a.sampleRate * sec);
@@ -42,7 +43,7 @@ export function audioCtx() {
   }
   // 화면이 뒤로 가 있으면 깨우지 않는다 (배경음악 시계가 계속 불러도 소리가 다시 나면 안 됨)
   // 아이폰은 전화가 오면 'interrupted'(끊김) 상태가 되므로 'running'이 아니면 다 깨운다
-  if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {});
+  if (ctx.state !== 'running' && !document.hidden && !hold) ctx.resume().catch(() => {});
   return ctx;
 }
 
@@ -64,8 +65,16 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) ctx.suspend().catch(() => {});
-    else if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    else if (ctx.state !== 'running' && !hold) ctx.resume().catch(() => {});
   });
+}
+
+// 광고를 보는 동안 등: 게임 소리·배경음악을 통째로 멈춤 (앱 화면이 안 숨겨져도)
+export function holdSound(on) {
+  hold = on;
+  if (!ctx) return;
+  if (on) ctx.suspend().catch(() => {});
+  else if (!document.hidden) ctx.resume().catch(() => {});
 }
 
 // 출력 연결: 마른 소리 + (선택) 울림. 배경음악도 이걸로 내보낸다

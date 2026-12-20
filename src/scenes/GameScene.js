@@ -9,7 +9,8 @@ import { lin, rrect, fill, stroke } from '../ui/paint.js';
 import { Fx } from '../ui/fx.js';
 import { Music } from '../game/music.js';
 import { icon, GOAL_TEX } from '../ui/icons.js';
-import { showLevelStart, showBuyBooster, showHearts, showNewBoosters, fakeAd, showReward } from '../ui/dialogs.js';
+import { showLevelStart, showBuyBooster, showHearts, showNewBoosters, showReward } from '../ui/dialogs.js';
+import { rewardAd } from '../platform/index.js';
 import { Sound, buzz } from '../game/sound.js';
 import { applyTheme } from '../game/theme.js';
 import * as Daily from '../game/daily.js';
@@ -123,13 +124,12 @@ export class GameScene extends Phaser.Scene {
 
   showPause() {
     if (this.target) this.exitTarget();
-    const pop = popup(this, 400, 300, 2500, { title: '잠깐 멈춤', titleColor: 0x3f9cff });
+    const resume = () => pop.close(() => (this.pausePop = null));
+    const pop = popup(this, 400, 300, 2500, { title: '잠깐 멈춤', titleColor: 0x3f9cff, onBack: resume });
     this.pausePop = pop;
     const P = pop.panel;
     P.add(text(this, 0, -36, '돌아왔네요!\n판은 그대로 있어요', 24, '#ffffff', { align: 'center' }));
-    P.add(button(this, 0, 70, 260, 70, '계속하기', UI_COLORS.green, () => {
-      pop.close(() => (this.pausePop = null));
-    }, { size: 28 }));
+    P.add(button(this, 0, 70, 260, 70, '계속하기', UI_COLORS.green, resume, { size: 28 }));
   }
 
   // ---------- 판 중 부스터 (아래 줄) ----------
@@ -1178,11 +1178,14 @@ export class GameScene extends Phaser.Scene {
     );
   }
 
-  onLose(reason) {
+  onLose(reason, again = false) {
     this.busy = true;
-    Music.stop(0.6);
-    Sound.lose();
-    buzz(30);
+    if (!again) {
+      // again: 광고를 못 봐서 창을 다시 띄울 때는 소리 없이
+      Music.stop(0.6);
+      Sound.lose();
+      buzz(30);
+    }
     const classic = !this.level;
     if (classic && this.pg.score > Save.data.classicBest) {
       Save.data.classicBest = this.pg.score;
@@ -1226,8 +1229,10 @@ export class GameScene extends Phaser.Scene {
     }
     if (!this.adUsed) {
       P.add(button(this, 0, y, 330, 70, '광고 보고 이어하기', 0x8a5cff, () => {
-        this.adUsed = true;
-        pop.close(() => fakeAd(this, () => this.doContinue()));
+        pop.close(() => rewardAd(this, () => {
+          this.adUsed = true;
+          this.doContinue();
+        }, () => this.onLose(reason, true)));
       }, { icon: 'ad', size: 24 }));
       y += 88;
     }

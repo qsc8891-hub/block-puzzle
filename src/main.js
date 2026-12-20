@@ -1,7 +1,12 @@
 import Phaser from 'phaser';
 import { W, H, ZOOM } from './view.js';
-import { MapScene } from './scenes/MapScene.js';
-import { GameScene } from './scenes/GameScene.js';
+
+// 안드로이드 앱: 저장을 먼저 되살린 뒤에 게임 코드를 읽는다 (웹 빌드에는 이 코드가 아예 안 들어감)
+const ANDROID = import.meta.env.VITE_PLATFORM === 'android';
+const android = ANDROID ? await import('./platform/android.js') : null;
+if (android) await android.restoreSave();
+const { MapScene } = await import('./scenes/MapScene.js');
+const { GameScene } = await import('./scenes/GameScene.js');
 
 // 실제로 보이는 화면 높이를 재서 게임 틀에 맞춘다 (주소창이 생기고 없어질 때마다 다시)
 let game = null;
@@ -31,6 +36,8 @@ game = new Phaser.Game({
   input: { activePointers: 2 },
   scene: [MapScene, GameScene],
 });
+
+if (android) android.setupAndroid(game);
 
 // 개발 중 확인용 (출시판에는 안 들어감)
 if (import.meta.env.DEV) window.__game = game;

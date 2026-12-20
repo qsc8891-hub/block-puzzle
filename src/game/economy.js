@@ -167,3 +167,33 @@ export function useAd() {
   Save.write();
   return true;
 }
+
+// ---------- 결제 (구글 플레이) ----------
+// 산 상품을 준다. 같은 영수증(token)은 한 번만 (앱이 결제 중에 꺼졌다 켜져서 다시 물어봐도 두 번 안 줌).
+// 돌려주는 값: { coins } 또는 { noAds: true }, 이미 준 것이면 null
+export function grantPurchase(id, token) {
+  const d = S();
+  d.paid ||= [];
+  if (token && d.paid.includes(token)) return null;
+  let got = null;
+  const pack = eco.shop.coinPacks.find((p) => p.id === id);
+  if (pack) {
+    d.coins = coins() + pack.coins;
+    got = { coins: pack.coins };
+  } else if (id === eco.shop.noAds.id) {
+    if (d.noAds) return null;
+    d.noAds = true;
+    got = { noAds: true };
+  }
+  if (!got) return null;
+  if (token) d.paid = [...d.paid, token].slice(-50);
+  Save.write();
+  return got;
+}
+
+// 광고 없애기를 환불받았으면 다시 광고를 켠다
+export function revokeNoAds() {
+  if (!S().noAds) return;
+  S().noAds = false;
+  Save.write();
+}
