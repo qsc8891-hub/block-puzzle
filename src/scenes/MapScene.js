@@ -1,7 +1,7 @@
 // 로비 (홈): 위에 하트·코인, 아래에 탭 5개 (클래식 / 이벤트 / 지도 / 상점 / 테마).
 // 지도 탭은 레벨 버튼이 아래에서 위로 길처럼 이어지고, 위아래로 끌어서 움직인다.
 import Phaser from 'phaser';
-import { setupCamera, ZOOM } from '../view.js';
+import { setupCamera, ZOOM, TOP, BOT, EXTRA } from '../view.js';
 import { makeTextures, img, text, button, iconButton, pill, card, ribbon, popup, toast, vGradient, shade, UI_COLORS, skyBackground, paintedAt } from '../ui/kit.js';
 import { icon } from '../ui/icons.js';
 import { makeMapArt, sprite, makeNodeTex, SPRITES, MAP_ART } from '../ui/mapArt.js';
@@ -21,10 +21,10 @@ import * as E from '../game/economy.js';
 const GAP = 108;
 const BASE_Y = 760;
 const CLASSIC_UNLOCK = 10;
-const TOP_H = 100;
+const TOP_H = TOP + 100; // 위 띠 아래 끝 (긴 폰이면 화면 맨 위에 붙음)
 // 지도 그림 크기 배율 (움직임에 쓰는 크기도 여기에 맞춘다)
 const SK = MAP_ART / ZOOM;
-const TAB_Y = 908;
+const TAB_Y = BOT - 52; // 아래 메뉴 (긴 폰이면 화면 맨 아래에 붙음)
 const TABS = [
   { id: 'classic', label: '클래식', icon: 'classic' },
   { id: 'event', label: '이벤트', icon: 'trophy' },
@@ -37,6 +37,7 @@ const CHAPTERS = [
   { name: '초록 숲', kind: 'forest' },
   { name: '푸른 바다', kind: 'sea' },
   { name: '노을 사막', kind: 'desert' },
+  { name: '눈꽃 설산', kind: 'snow' },
 ];
 const nodeY = (id) => BASE_Y - (id - 1) * GAP;
 const nodeX = (id) => 270 + Math.sin(id * 0.85) * 150;
@@ -101,18 +102,18 @@ export class MapScene extends Phaser.Scene {
       ctx.fillStyle = lin(ctx, 0, 0, 0, 420, ['rgba(30,110,220,0.85)', 'rgba(30,110,220,0.85)', 'rgba(40,130,235,0.5)', 'rgba(40,130,235,0)']);
       ctx.fillRect(0, 0, 1140, 420);
     }, 1);
-    this.add.image(270, -300 + 210, 'top_band').setDisplaySize(1140, 420).setDepth(D);
+    this.add.image(270, TOP - 300 + 210, 'top_band').setDisplaySize(1140, 420).setDepth(D);
 
-    this.heartPill = pill(this, 100, 50, 160, 'heart', '5', { sub: true }).setDepth(D);
+    this.heartPill = pill(this, 100, TOP + 50, 160, 'heart', '5', { sub: true }).setDepth(D);
     this.heartPill.setSize(160, 44).setInteractive({ useHandCursor: true }).on('pointerup', () => {
       const h = E.hearts();
       if (h.inf > 0) toast(this, `무한 하트 ${E.fmtTime(h.inf)} 남았어요`);
       else if (h.n < h.max) showHearts(this, () => this.refresh());
       else toast(this, '하트가 가득 찼어요');
     });
-    this.coinPill = pill(this, 300, 50, 170, 'coin', '0', { color: '#ffe28a' }).setDepth(D);
-    iconButton(this, 372, 50, 34, 'plus', () => this.showTab('shop'), { plate: false, iconScale: 1 }).setDepth(D);
-    iconButton(this, 490, 50, 58, 'gear', () => this.showSettings()).setDepth(D);
+    this.coinPill = pill(this, 300, TOP + 50, 170, 'coin', '0', { color: '#ffe28a' }).setDepth(D);
+    iconButton(this, 372, TOP + 50, 34, 'plus', () => this.showTab('shop'), { plate: false, iconScale: 1 }).setDepth(D);
+    iconButton(this, 490, TOP + 50, 58, 'gear', () => this.showSettings()).setDepth(D);
     this.refreshTop();
   }
 
@@ -325,7 +326,7 @@ export class MapScene extends Phaser.Scene {
     const box = this.add.container(0, 0);
     this.page.add(box);
     const P = box;
-    const VIEW_TOP = 86, VIEW_BOT = TAB_Y - 62;
+    const VIEW_TOP = TOP + 86, VIEW_BOT = TAB_Y - 62;
     const mg = this.make.graphics();
     mg.fillStyle(0xffffff).fillRect(-400, VIEW_TOP, 1340, VIEW_BOT - VIEW_TOP);
     box.setMask(mg.createGeometryMask());
@@ -355,7 +356,7 @@ export class MapScene extends Phaser.Scene {
       P.add(text(this, x, y, t, 14));
     };
     const sale = (p) => buy(this, p.id, p.price, (got) => showReward(this, '구매 완료', got, () => this.refresh(), 'chest'));
-    let y = 120;
+    let y = TOP + 120;
 
     // 시작 묶음 (한 번만)
     const st = E.ECO.shop.starter;
@@ -719,6 +720,17 @@ export class MapScene extends Phaser.Scene {
         this.tweens.add({ targets: gu, y: y - 10, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       }
     }
+    // 설산: 천천히 내리는 눈송이
+    if (w.hasSnow) {
+      for (let k = 0; k < 28; k++) {
+        const x = R(0, 540), y = R(w.fogY + 60, w.snowLine - 40);
+        const fl = this.add.circle(x, y, R(1.6, 3.2), 0xffffff, R(0.6, 0.95));
+        this.content.add(fl);
+        const fall = R(90, 160);
+        this.tweens.add({ targets: fl, y: y + fall, alpha: 0, duration: R(4200, 7000), repeat: -1, delay: R(0, 5000), ease: 'Linear' });
+        this.tweens.add({ targets: fl, x: x + R(-18, 18), duration: R(1400, 2200), yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      }
+    }
     for (let k = 0; k < 5; k++) {
       const y = R(w.fogY + 200, BASE_Y + 100), x = k % 2 ? R(-70, -10) : R(550, 610), s = R(0.55, 0.75);
       const sh = sprite(this, 'cloudShadow', x + 46, y + 120, s).setAlpha(0.1);
@@ -727,18 +739,19 @@ export class MapScene extends Phaser.Scene {
       this.tweens.add({ targets: [sh, cl], x: `+=${k % 2 ? 90 : -90}`, duration: R(30000, 50000), yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
     // 화면 가장자리를 살짝 어둡게 (깊이감)
-    canvasTex(this, 'map_vig', 540, 960, (ctx) => {
-      ctx.fillStyle = rad(ctx, 270, 500, 330, 640, ['rgba(8,24,40,0)', 'rgba(8,24,40,0.32)']);
-      ctx.fillRect(0, 0, 540, 960);
+    const VH = 960 + EXTRA;
+    canvasTex(this, 'map_vig_' + VH, 540, VH, (ctx) => {
+      ctx.fillStyle = rad(ctx, 270, VH / 2 + 20, 330 + EXTRA / 4, 640 + EXTRA / 2, ['rgba(8,24,40,0)', 'rgba(8,24,40,0.32)']);
+      ctx.fillRect(0, 0, 540, VH);
     }, 1);
-    this.vig = this.add.image(270, 480, 'map_vig').setDepth(2);
+    this.vig = this.add.image(270, 480, 'map_vig_' + VH).setDepth(2);
   }
 
   // 화면 근처 바닥 조각을 칠한다 (멀어진 조각은 다시 쓴다)
   updateChunks() {
     if (!this.chunkPool) return;
     const w = this.world;
-    const vt = -this.content.y - 30, vb = -this.content.y + 990;
+    const vt = -this.content.y + TOP - 30, vb = -this.content.y + BOT + 30;
     const i0 = Math.max(0, Math.floor((vt - w.top) / CH)), i1 = Math.floor((vb - w.top) / CH);
     const last = Math.floor((w.bottom - w.top) / CH);
     const vis = [], extra = [];

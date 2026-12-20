@@ -1,4 +1,4 @@
-// 지도 세계: 땅·길·개울·연못·바다·섬의 배치를 정하고, 바닥을 캔버스에 칠한다.
+// 지도 세계: 땅·길·개울·연못·바다·섬·사막·설산의 배치를 정하고, 바닥을 캔버스에 칠한다.
 // 바닥은 아주 길어서 한 장으로 못 만든다 → 세로 CH씩 잘라서, 화면 근처 조각만 칠한다 (MapScene이 관리).
 // 같은 seed를 쓰므로 몇 번을 다시 칠해도 똑같이 나온다.
 import { rand, rgba, circle, ellipse, rrect, smoothClosed, blobPts, scalePts, lin, rad, fill, stroke, softSpot, clipped } from './paint.js';
@@ -52,8 +52,8 @@ class Grid {
 }
 
 export class MapWorld {
-  constructor({ count, nodeX, nodeY, baseY, cleared, chestEvery, seaFrom = 21, desertFrom = 41, riverAt = 10 }) {
-    Object.assign(this, { count, baseY, cleared, chestEvery, seaFrom, desertFrom, riverAt });
+  constructor({ count, nodeX, nodeY, baseY, cleared, chestEvery, seaFrom = 21, desertFrom = 41, snowFrom = 61, riverAt = 10 }) {
+    Object.assign(this, { count, baseY, cleared, chestEvery, seaFrom, desertFrom, snowFrom, riverAt });
     this.nodes = Array.from({ length: count }, (_, i) => ({ id: i + 1, x: nodeX(i + 1), y: nodeY(i + 1) }));
     this.top = Math.floor(nodeY(count) - 1000);
     this.bottom = baseY + 520;
@@ -64,6 +64,9 @@ export class MapWorld {
     this.hasDesert = count >= desertFrom;
     this.desertLine = this.hasDesert ? (nodeY(desertFrom - 1) + nodeY(desertFrom)) / 2 + 4 : -1e9;
     this.seaTopY = this.hasDesert ? this.desertLine + 40 : this.fogY;
+    // 사막 위쪽 = 눈꽃 설산
+    this.hasSnow = count >= snowFrom;
+    this.snowLine = this.hasSnow ? (nodeY(snowFrom - 1) + nodeY(snowFrom)) / 2 + 4 : -1e9;
     this.buildRoad();
     this.buildRiver();
     this.buildIslands();
@@ -84,7 +87,11 @@ export class MapWorld {
   duneY(x) {
     return this.desertLine + 14 * Math.sin(x * 0.012 + 1.3) + 6 * Math.sin(x * 0.041);
   }
+  snowY(x) {
+    return this.snowLine + 16 * Math.sin(x * 0.011 + 0.4) + 7 * Math.sin(x * 0.05 + 1.1);
+  }
   region(x, y) {
+    if (this.hasSnow && y < this.snowY(x)) return 'snow';
     if (this.hasDesert && y < this.duneY(x)) return 'desert';
     if (!this.hasSea) return 'land';
     if (y < this.shoreY(x) - 4) return 'sea';
@@ -244,6 +251,14 @@ export class MapWorld {
       B.add({ x: sx - 60, y: sy - 50, r: 50 });
       B.add({ x: sx + 60, y: sy - 50, r: 50 });
     }
+    if (this.hasSnow && N[this.snowFrom - 2]) {
+      const n60 = N[this.snowFrom - 2];
+      const sx = n60.x > 270 ? 112 : 428;
+      const sy = this.snowY(sx) - 14;
+      this.signs.push({ x: sx, y: sy, label: 4 });
+      B.add({ x: sx - 60, y: sy - 50, r: 50 });
+      B.add({ x: sx + 60, y: sy - 50, r: 50 });
+    }
     // 우물 (6레벨 근처), 풍차 (13레벨 근처), 등대 (28레벨 근처)
     const opp = (nd) => (nd.x > 270 ? 118 : 422);
     if (N[5]) {
@@ -274,6 +289,15 @@ export class MapWorld {
         put('palm', x + 52, y - 22, 0.7, [[0, -60, 30]], { sway: true, flip: true });
         put('palm', x + 20, y + 40, 0.82, [[0, -60, 30]], { sway: true });
       }
+    }
+    // 설산: 이글루 (66레벨 근처), 눈사람 (73레벨 근처)
+    if (this.hasSnow && N[65]) {
+      const x = N[65].x > 270 ? 112 : 428, y = N[65].y + 66;
+      if (far(x, y, 100)) put('igloo', x, y, 0.85, [[0, -50, 80]]);
+    }
+    if (this.hasSnow && N[72]) {
+      const x = N[72].x > 270 ? 120 : 420, y = N[72].y + 56;
+      if (far(x, y, 60)) put('snowman', x, y, 0.95, [[0, -50, 40]]);
     }
     // 가로등: 길이 꺾이는 바깥쪽 (숲 레벨만)
     for (const nd of N) {
@@ -338,6 +362,7 @@ export class MapWorld {
       return list[0][0];
     };
     const DESERT = [['cactus', 3], ['cactusRound', 2.6], ['mesa', 1.3], ['dryBush', 3.2]];
+    const SNOWY = [['snowMound', 3], ['iceRock', 1.6], ['snowman', 0.35]];
     const nodeHit = (x, y, rr) => this.nodes.some((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < (rr + 46) ** 2);
     const yTop = this.fogY - 60, yBot = this.baseY + 330;
     for (let y = yTop; y < yBot; y += 17) {
@@ -390,6 +415,27 @@ export class MapWorld {
           if (taken.hit(px, cy, rr, 0.9)) continue;
           out.push({ key, x: px, y: py, s, flip: r() < 0.5 });
           taken.add({ x: px, y: cy, r: rr });
+        } else if (reg === 'snow') {
+          if (py < this.fogY + 30) continue;
+          if (dr > 112 + r() * 34) {
+            // 눈 덮인 전나무 숲
+            if (r() > 0.5) continue;
+            const s = r.range(0.74, 1.0), rr = 36 * s, cx = px, cy = py - 78 * s;
+            if (this.roadDist(cx, cy) < ROAD_R + rr + 6 || dr < ROAD_R + 14) continue;
+            if (nodeHit(cx, cy, rr) || this.blockers.hit(cx, cy, rr) || this.blockers.hit(px, py, 14)) continue;
+            if (this.region(px, py + 24) !== 'snow' || taken.hit(cx, cy, rr, 0.72)) continue;
+            out.push({ key: 'pineSnow', x: px, y: py, s, flip: r() < 0.5, sway: r() < 0.2 });
+            taken.add({ x: cx, y: cy, r: rr });
+          } else if (dr > ROAD_R + 22) {
+            if (r() > 0.07) continue;
+            const key = pick(SNOWY);
+            const s = r.range(0.8, 1.05), rr = (key === 'snowman' ? 26 : key === 'iceRock' ? 24 : 18) * s, cy = py - rr * 0.7;
+            if (this.region(px, py + 20) !== 'snow') continue;
+            if (this.roadDist(px, cy) < ROAD_R + rr + 2 || nodeHit(px, cy, rr - 4) || this.blockers.hit(px, cy, rr)) continue;
+            if (taken.hit(px, cy, rr, 0.9)) continue;
+            out.push({ key, x: px, y: py, s, flip: r() < 0.5 });
+            taken.add({ x: px, y: cy, r: rr });
+          }
         } else if (reg === 'sea') {
           if (py < this.fogY + 40 || dr < 110 || r() > 0.012) continue;
           if (this.inIsland(px, py, 1.9) || this.blockers.hit(px, py, 50) || taken.hit(px, py, 40)) continue;
@@ -413,6 +459,7 @@ export class MapWorld {
     }
     this.decor = out;
     this.treeShadows = new YList(out.filter((o) => o.key.startsWith('tree') || o.key === 'pine').map((o) => ({ x: o.x, y: o.y, s: o.s })), 60);
+    this.snowShadows = new YList(out.filter((o) => o.key === 'pineSnow').map((o) => ({ x: o.x, y: o.y, s: o.s })), 60);
   }
 
   // ---------- 바닥 무늬 미리 정하기 ----------
@@ -420,12 +467,13 @@ export class MapWorld {
   buildGroundBits() {
     const r = rand('ground');
     const top = this.top, bot = this.bottom;
-    const blot = [], tufts = [], specks = [], seaBlot = [], caustic = [], flowers = [], dunes = [], ripples = [];
+    const blot = [], tufts = [], specks = [], seaBlot = [], caustic = [], flowers = [], dunes = [], ripples = [], snowBlot = [], glints = [];
     const area = (X1 - X0) * (bot - top);
     for (let i = 0; i < area / 9000; i++) {
       const x = r.range(X0, X1), y = r.range(top, bot);
       const reg = this.region(x, y);
-      if (reg === 'desert') dunes.push({ x, y, r: r.range(80, 170), c: r() < 0.55 ? '#fff2c4' : '#e89a5a', a: r.range(0.3, 0.5) });
+      if (reg === 'snow') snowBlot.push({ x, y, r: r.range(80, 170), c: r() < 0.55 ? '#ffffff' : '#a8c4ee', a: r.range(0.3, 0.5) });
+      else if (reg === 'desert') dunes.push({ x, y, r: r.range(80, 170), c: r() < 0.55 ? '#fff2c4' : '#e89a5a', a: r.range(0.3, 0.5) });
       else if (reg === 'sea') seaBlot.push({ x, y, r: r.range(80, 180), c: r() < 0.5 ? '#6ad8f4' : '#1a64b4', a: r.range(0.18, 0.32) });
       else blot.push({ x, y, r: r.range(70, 170), c: r() < 0.55 ? '#b6ee7c' : '#4aa23c', a: r.range(0.25, 0.42) });
     }
@@ -439,7 +487,9 @@ export class MapWorld {
       } else if (reg === 'sea' && r() < 0.35) {
         caustic.push({ x, y, w: r.range(14, 30), a: r.range(0.25, 0.55) });
       } else if (reg === 'beach') specks.push({ x, y, c: r() < 0.5 ? '#e0c080' : '#fff4d0' });
-      else if (reg === 'desert') {
+      else if (reg === 'snow') {
+        if (r() < 0.5) glints.push({ x, y, k: r.range(1.5, 3.4), a: r.range(0.5, 1) });
+      } else if (reg === 'desert') {
         if (r() < 0.22) ripples.push({ x, y, w: r.range(22, 46), a: r.range(0.25, 0.5) });
         else specks.push({ x, y, c: r() < 0.5 ? '#e0a860' : '#fff4d0' });
       }
@@ -451,6 +501,8 @@ export class MapWorld {
     this.gSeaBlot = new YList(seaBlot, 180);
     this.gDunes = new YList(dunes, 180);
     this.gRipples = new YList(ripples, 10);
+    this.gSnowBlot = new YList(snowBlot, 180);
+    this.gGlints = new YList(glints, 6);
     this.gCaustic = new YList(caustic, 6);
     this.gIslands = new YList(this.islands.map((is) => ({ ...is })), 160);
     this.gPonds = new YList(this.ponds.map((p) => ({ ...p })), 120);
@@ -509,6 +561,7 @@ export class MapWorld {
     if (y1 > this.seaLine - 40) this.paintLand(ctx, y0, y1);
     if (y0 < seaTop) this.paintSeaTop(ctx, y0, y1);
     if (this.hasDesert && y0 < this.desertLine + 60) this.paintDesert(ctx, y0, y1);
+    if (this.hasSnow && y0 < this.snowLine + 60) this.paintSnow(ctx, y0, y1);
     this.paintStuds(ctx, y0, y1);
   }
 
@@ -592,6 +645,59 @@ export class MapWorld {
     stroke(ctx, 'rgba(255,255,255,0.95)', 6);
     this.duneLine(ctx, 16, 4);
     stroke(ctx, 'rgba(255,255,255,0.5)', 3);
+  }
+
+  snowEdge(ctx, off) {
+    ctx.beginPath();
+    for (let x = X0 - 30; x <= X1 + 30; x += 6) {
+      const y = this.snowY(x) + off + 3 * Math.sin(x * 0.21);
+      if (x === X0 - 30) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+  }
+
+  // 설산: 사막 위쪽 전부. 위로 갈수록 저녁 하늘빛 눈
+  paintSnow(ctx, y0, y1) {
+    const yt = y0 - 80;
+    const above = (off = 0) => {
+      this.snowEdge(ctx, off);
+      ctx.lineTo(X1 + 30, yt);
+      ctx.lineTo(X0 - 30, yt);
+      ctx.closePath();
+    };
+    // 모래 위로 드리운 눈 가장자리 그림자
+    above(9);
+    fill(ctx, 'rgba(120,80,90,0.3)');
+    above();
+    fill(ctx, lin(ctx, 0, this.snowLine, 0, this.snowLine - 2200, ['#f6fbff', '#e6f2ff', '#d4e2fa', '#cfd2f4']));
+    clipped(ctx, () => above(), () => {
+      for (const b of this.gSnowBlot.range(y0, y1)) softSpot(ctx, b.x, b.y, b.r, b.r * 0.42, b.c, b.a);
+      // 길 둘레 파란 그늘 + 나무 그늘
+      ctx.beginPath();
+      this.road.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      stroke(ctx, 'rgba(150,180,230,0.25)', ROAD_R * 2 + 40);
+      for (const t of this.snowShadows.range(y0, y1)) softSpot(ctx, t.x + 8, t.y - 8, 54 * t.s, 24 * t.s, '#5a7ab8', 0.35);
+      // 반짝이는 눈
+      for (const g of this.gGlints.range(y0, y1)) {
+        if (this.region(g.x, g.y) !== 'snow') continue;
+        ctx.fillStyle = `rgba(255,255,255,${g.a})`;
+        ctx.beginPath();
+        ctx.moveTo(g.x, g.y - g.k);
+        ctx.lineTo(g.x + g.k * 0.35, g.y);
+        ctx.lineTo(g.x, g.y + g.k);
+        ctx.lineTo(g.x - g.k * 0.35, g.y);
+        ctx.closePath();
+        ctx.fill();
+        circle(ctx, g.x + 6, g.y + 3, 1.1);
+        fill(ctx, 'rgba(160,190,240,0.6)');
+      }
+      this.paintRoad(ctx, y0, y1, '#4a6aa8');
+    });
+    // 눈 가장자리: 몽글몽글 흰 테두리
+    this.snowEdge(ctx, 2);
+    stroke(ctx, '#ffffff', 9);
+    this.snowEdge(ctx, 8);
+    stroke(ctx, 'rgba(160,190,235,0.6)', 3);
   }
 
   paintSea(ctx, y0, y1) {

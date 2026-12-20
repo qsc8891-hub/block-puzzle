@@ -14,21 +14,21 @@
 ## 규칙
 - 숫자(점수, 레벨, 블록 모양 등)는 코드에 박지 말고 `data/` JSON에 둔다.
 - 그림 파일 없이 블록·판·아이콘·효과를 전부 코드로 그린다 (`src/ui/kit.js`, `src/ui/icons.js`). AI 그림은 쓰지 않기로 했다 (2026-12-19).
-- 화면 기준 크기 540×960 (세로). 선명하게 그리려고 카메라 확대(ZOOM)를 쓰므로 `setScrollFactor(0)`는 쓰지 않는다.
+- 화면 기준 크기 540×960 (세로). 폰이 더 길면 위아래로 최대 400 더 쓴다 (`src/view.js`의 EXTRA·TOP·BOT, 위 칸은 TOP 기준, 아래 칸은 BOT 기준). 선명하게 그리려고 카메라 확대(ZOOM)를 쓰므로 `setScrollFactor(0)`는 쓰지 않는다.
 
 ## 폴더
-- `src/game/engine.js` — 게임 규칙 (판, 블록 놓기, 줄 지우기, 점수, 이기고 지기, 장애물: 나무 상자·얼음·덩굴·돌·시한폭탄). 화면 코드와 분리되어 있어서 자동 플레이(봇)도 같은 규칙을 쓴다.
+- `src/game/engine.js` — 게임 규칙 (판, 블록 놓기, 줄 지우기, 점수, 이기고 지기, 장애물: 나무 상자·얼음·덩굴·돌·시한폭탄·눈 더미·자물쇠 상자). 화면 코드와 분리되어 있어서 자동 플레이(봇)도 같은 규칙을 쓴다.
 - `src/game/bot.js` — 자동 플레이. 레벨 난이도를 재는 데 쓴다.
 - `src/scenes/MapScene.js` — 로비(홈): 위에 하트·코인, 아래 탭 5개(클래식/이벤트/지도/상점/테마). `src/scenes/GameScene.js` — 게임 판 + 판 중 부스터 + 이기고 지기.
 - `src/game/economy.js` — 코인·하트(무한 하트 포함)·부스터·연승·광고 횟수·산 상품 주기. 숫자는 `data/economy.json` (상점: 시작 묶음·묶음 상품·코인 묶음, 전면 광고·광고 없애기는 안 넣기로 함 2026-12-21).
 - `src/ui/kit.js` 버튼·창·리본·알약 칸, `src/ui/icons.js` 아이콘(코드로 그림), `src/ui/dialogs.js` 레벨 시작·부스터 사기·하트·보상 창.
 - `src/game/sound.js` — 효과음 (소리 파일 없이 코드로 만든 소리).
-- `data/pieces.json` — 블록 모양 37개와 난이도별 등장 비율. `data/levels.json` — 레벨 60개 (1~20 초록 숲, 21~40 푸른 바다, 41~60 노을 사막). 새 장애물은 10레벨마다: 얼음 21, 덩굴 31, 돌 41, 시한폭탄 51.
+- `data/pieces.json` — 블록 모양 37개와 난이도별 등장 비율. `data/levels.json` — 레벨 80개 (1~20 초록 숲, 21~40 푸른 바다, 41~60 노을 사막, 61~80 눈꽃 설산). 새 장애물은 10레벨마다: 얼음 21, 덩굴 31, 돌 41, 시한폭탄 51, 눈 더미 61, 자물쇠 상자 71.
 - `src/game/theme.js` + `data/themes.json` — 테마 5개 (블록 색·판·게임 배경). 레벨을 깨거나 코인으로 삼.
-- `src/game/daily.js` + `data/daily.json` — 이벤트: 오늘의 퍼즐(날짜마다 다른 판, 하트 안 씀) + 출석 보상(7일). 보상 숫자는 `data/economy.json`.
+- `src/game/daily.js` + `data/daily.json` — 이벤트: 오늘의 퍼즐(날짜마다 다른 판, 하트 안 씀, 장애물 판은 그 장애물을 배운 뒤에만) + 출석 보상(7일). 보상 숫자는 `data/economy.json`.
 - `src/platform/index.js` — 광고·결제 창구 (게임 화면은 이것만 부름). 앱에서는 `src/platform/android.js`가 진짜 광고(`admob.js`, 애드몹 보상형)·결제(`billing.js`, 구글 플레이)·저장 한 벌 더·뒤로 버튼을 꽂고, 웹에서는 "광고 자리"·"결제 자리" 창. 광고 번호는 `data/app.json`(지금 구글 시험 광고), 상품 번호는 `data/economy.json shop`.
 - `android/` — 안드로이드 앱 껍데기 (마총사에서 가져옴, git에 올림). 아이콘·시작 화면은 `tools/icon.js`가 코드로 그림.
-- `scripts/make-levels.mjs` — 레벨 자동 생성 + 난이도 맞추기. `scripts/check-levels.mjs` — 성공률 다시 재기. `scripts/make-daily.mjs` — 오늘의 퍼즐 21개. `scripts/check-economy.mjs` — 코인이 얼마나 모이나.
+- `scripts/make-levels.mjs` — 레벨 자동 생성 + 난이도 맞추기. `scripts/check-levels.mjs` — 성공률 다시 재기. `scripts/make-daily.mjs` — 오늘의 퍼즐 24개. `scripts/check-economy.mjs` — 코인이 얼마나 모이나.
 
 ## 명령
 - 실행: `npm run dev` → 브라우저에서 http://localhost:5281

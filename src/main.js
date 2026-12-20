@@ -1,12 +1,5 @@
 import Phaser from 'phaser';
-import { W, H, ZOOM } from './view.js';
-
-// 안드로이드 앱: 저장을 먼저 되살린 뒤에 게임 코드를 읽는다 (웹 빌드에는 이 코드가 아예 안 들어감)
-const ANDROID = import.meta.env.VITE_PLATFORM === 'android';
-const android = ANDROID ? await import('./platform/android.js') : null;
-if (android) await android.restoreSave();
-const { MapScene } = await import('./scenes/MapScene.js');
-const { GameScene } = await import('./scenes/GameScene.js');
+import { W, H, ZOOM, EXTRA, measure } from './view.js';
 
 // 실제로 보이는 화면 높이를 재서 게임 틀에 맞춘다 (주소창이 생기고 없어질 때마다 다시)
 let game = null;
@@ -21,6 +14,18 @@ window.addEventListener('resize', fitViewport);
 window.visualViewport?.addEventListener('resize', fitViewport);
 window.addEventListener('orientationchange', () => [100, 400, 900].forEach((ms) => setTimeout(fitViewport, ms)));
 
+// 안드로이드 앱: 저장을 먼저 되살린 뒤에 게임 코드를 읽는다 (웹 빌드에는 이 코드가 아예 안 들어감)
+const ANDROID = import.meta.env.VITE_PLATFORM === 'android';
+const android = ANDROID ? await import('./platform/android.js') : null;
+if (android) await android.restoreSave();
+if (android) android.prepareScreen(); // 노치 여백을 먼저 맞춰 둔다
+
+// 게임 틀 크기를 재서 긴 폰이면 위아래를 더 보여 준다 (화면 코드를 읽기 전에)
+const box = document.getElementById('game');
+measure(box.clientWidth || window.innerWidth, box.clientHeight || window.innerHeight);
+const { MapScene } = await import('./scenes/MapScene.js');
+const { GameScene } = await import('./scenes/GameScene.js');
+
 // 글꼴을 먼저 읽어 둔다 (안 그러면 처음 글자가 기본 글꼴로 그려짐). 3초 넘으면 그냥 시작.
 await Promise.race([document.fonts.load('32px Jua'), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
 
@@ -29,7 +34,7 @@ game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   width: Math.round(W * ZOOM),
-  height: Math.round(H * ZOOM),
+  height: Math.round((H + EXTRA) * ZOOM),
   backgroundColor: '#3a8cf0',
   antialias: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },

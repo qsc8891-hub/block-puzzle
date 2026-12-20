@@ -7,7 +7,7 @@ import { Save } from '../save.js';
 import { rewardAd } from '../platform/index.js';
 
 // 새 장애물 소개 (레벨 isNew)
-const NEW_OBSTACLE = { ice: ['ice2', '얼음'], vine: ['vine', '덩굴'], stone: ['stone', '돌'], timer: ['tbomb', '시한폭탄'] };
+const NEW_OBSTACLE = { ice: ['ice2', '얼음'], vine: ['vine', '덩굴'], stone: ['stone', '돌'], timer: ['tbomb', '시한폭탄'], snow: ['snow', '눈 더미'], lock: ['lock', '자물쇠 상자'] };
 const DIFF = { hard: { label: '어려움', color: 0xff7a45 }, super: { label: '아주 어려움', color: 0xff3d6a } };
 
 function chip(scene, P, x, y, label, color) {

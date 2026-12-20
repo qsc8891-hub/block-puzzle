@@ -14,9 +14,18 @@ function dayNumber(d = new Date()) {
 }
 
 // ---------- 오늘의 퍼즐 ----------
+// 아직 안 배운 장애물이 든 판(needs = 그 장애물을 처음 배우는 레벨)은 빼고 고른다.
+// 고른 판은 그날 하루 고정 (중간에 레벨을 깨도 바뀌지 않게).
 export function puzzle() {
-  const list = data.levels;
-  const lv = list[dayNumber() % list.length];
+  const today = todayKey();
+  let lv = Save.data.dailyPick?.day === today && data.levels.find((l) => l.id === Save.data.dailyPick.id);
+  if (!lv) {
+    const cleared = Save.data.cleared || 0;
+    const list = data.levels.filter((l) => (l.needs || 0) <= cleared);
+    lv = list[dayNumber() % list.length];
+    Save.data.dailyPick = { day: today, id: lv.id };
+    Save.write();
+  }
   return { ...lv, id: 0, title: '오늘의 퍼즐', difficulty: 'normal', daily: true };
 }
 export function puzzleDone() {

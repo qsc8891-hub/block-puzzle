@@ -75,6 +75,11 @@ function lateNotice(game, got) {
   if (scene.sys.settings.key === 'map' && !(scene._pops || []).length) scene.refresh?.();
 }
 
+// 게임 틀을 재기 전에: 노치 여백 CSS를 먼저 켠다
+export function prepareScreen() {
+  document.documentElement.classList.add('cap-android');
+}
+
 export function setupAndroid(game) {
   Save.onWritten = (txt) => {
     pending = txt;

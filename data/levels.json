@@ -1381,7 +1381,469 @@
    "timer": 14,
    "_rate": 21,
    "_target": 25
+  },
+  {
+   "id": 61,
+   "difficulty": "normal",
+   "seed": 61549,
+   "pool": "normal",
+   "moves": 14,
+   "goals": {
+    "snow": 5
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "b......b",
+    "..obbo..",
+    "..ooob.."
+   ],
+   "isNew": "snow",
+   "tip": "눈 더미는 바로 옆 칸이 지워지기만 해도\n녹아 없어져요!",
+   "_rate": 91,
+   "_target": 90
+  },
+  {
+   "id": 62,
+   "difficulty": "normal",
+   "seed": 62589,
+   "pool": "normal",
+   "moves": 8,
+   "goals": {
+    "gem": 4,
+    "snow": 5
+   },
+   "board": [
+    "...bb...",
+    "........",
+    "..gbgg..",
+    "........",
+    ".b....b.",
+    "o.ogoo.o",
+    "........",
+    ".b....b."
+   ],
+   "_rate": 61,
+   "_target": 60
+  },
+  {
+   "id": 63,
+   "difficulty": "normal",
+   "seed": 63691,
+   "pool": "normal",
+   "moves": 18,
+   "goals": {
+    "wood": 2,
+    "snow": 6
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    ".o....o.",
+    ".o.oo.o.",
+    ".w....w."
+   ],
+   "_rate": 64,
+   "_target": 59
+  },
+  {
+   "id": 64,
+   "difficulty": "normal",
+   "seed": 64576,
+   "pool": "normal",
+   "moves": 56,
+   "goals": {
+    "score": 1200
+   },
+   "board": [
+    "........",
+    "........",
+    "...ob...",
+    "b..bo..o",
+    "...bb...",
+    "..b..b..",
+    ".b....b.",
+    "o..bo..o"
+   ],
+   "_rate": 56,
+   "_target": 59
+  },
+  {
+   "id": 65,
+   "difficulty": "hard",
+   "seed": 65585,
+   "pool": "hard",
+   "moves": 30,
+   "goals": {
+    "snow": 8,
+    "ice": 5
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "b..oo..o",
+    ".oo..oo.",
+    "...bb...",
+    "ioi..iii"
+   ],
+   "_rate": 40,
+   "_target": 40
+  },
+  {
+   "id": 66,
+   "difficulty": "normal",
+   "seed": 66625,
+   "pool": "normal",
+   "moves": 10,
+   "goals": {
+    "gem": 7
+   },
+   "board": [
+    "........",
+    "........",
+    "gg....bg",
+    ".b....b.",
+    "sg....gs",
+    "..b..b..",
+    "..b..b..",
+    ".ggoooo."
+   ],
+   "_rate": 57,
+   "_target": 58
+  },
+  {
+   "id": 67,
+   "difficulty": "normal",
+   "seed": 67603,
+   "pool": "normal",
+   "moves": 29,
+   "goals": {
+    "wood": 6,
+    "vine": 3
+   },
+   "board": [
+    ".w.bw.w.",
+    ".b....n.",
+    "b......b",
+    ".ooonvn.",
+    ".w....w.",
+    "........",
+    "..b..b..",
+    "b......b"
+   ],
+   "_rate": 63,
+   "_target": 58
+  },
+  {
+   "id": 68,
+   "difficulty": "normal",
+   "seed": 68612,
+   "pool": "normal",
+   "moves": 50,
+   "goals": {
+    "score": 1350
+   },
+   "board": [
+    "........",
+    "...bb...",
+    "...ob...",
+    "...bb...",
+    "..bobb..",
+    "bbt..oob",
+    "b......b",
+    "..bbbb.."
+   ],
+   "timer": 14,
+   "_rate": 61,
+   "_target": 57
+  },
+  {
+   "id": 69,
+   "difficulty": "normal",
+   "seed": 69652,
+   "pool": "normal",
+   "moves": 15,
+   "goals": {
+    "gem": 5,
+    "snow": 6
+   },
+   "board": [
+    "..ggoo..",
+    "..boog..",
+    "........",
+    "...bo...",
+    "........",
+    "..gotb..",
+    "..bgbb..",
+    "........"
+   ],
+   "timer": 12,
+   "_rate": 55,
+   "_target": 57
+  },
+  {
+   "id": 70,
+   "difficulty": "super",
+   "seed": 70630,
+   "pool": "hard",
+   "moves": 36,
+   "goals": {
+    "gem": 4,
+    "snow": 6,
+    "ice": 4
+   },
+   "board": [
+    "..bigb..",
+    "..bssb..",
+    ".g....g.",
+    ".i....i.",
+    "bo....io",
+    ".bo..oo.",
+    ".o....g.",
+    "...bb..."
+   ],
+   "_rate": 26,
+   "_target": 25
+  },
+  {
+   "id": 71,
+   "difficulty": "normal",
+   "seed": 71763,
+   "pool": "normal",
+   "moves": 33,
+   "goals": {
+    "lock": 3
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    ".l....b.",
+    "bb....kb",
+    ".ll..bb."
+   ],
+   "isNew": "lock",
+   "tip": "자물쇠 상자는 열쇠가 든 블록을 지워야 열려요.\n열린 뒤에 줄과 함께 지워요!",
+   "_rate": 88,
+   "_target": 90
+  },
+  {
+   "id": 72,
+   "difficulty": "normal",
+   "seed": 72648,
+   "pool": "normal",
+   "moves": 34,
+   "goals": {
+    "gem": 4,
+    "lock": 3
+   },
+   "board": [
+    "...bg...",
+    "........",
+    "..b..b..",
+    "..b..b..",
+    "..bgbb..",
+    ".bllglk.",
+    "........",
+    "...gb..."
+   ],
+   "_rate": 62,
+   "_target": 56
+  },
+  {
+   "id": 73,
+   "difficulty": "normal",
+   "seed": 73657,
+   "pool": "normal",
+   "moves": 15,
+   "goals": {
+    "snow": 5,
+    "lock": 3
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    ".b.ob.b.",
+    "ll.koolo",
+    "........",
+    ".b.bo.b."
+   ],
+   "_rate": 57,
+   "_target": 55
+  },
+  {
+   "id": 74,
+   "difficulty": "normal",
+   "seed": 74790,
+   "pool": "normal",
+   "moves": 55,
+   "goals": {
+    "score": 1400
+   },
+   "board": [
+    "b..bo..b",
+    "........",
+    "........",
+    ".b....b.",
+    ".oolblk.",
+    "..b..b..",
+    "...bb...",
+    "b......b"
+   ],
+   "_rate": 59,
+   "_target": 55
+  },
+  {
+   "id": 75,
+   "difficulty": "hard",
+   "seed": 75675,
+   "pool": "hard",
+   "moves": 36,
+   "goals": {
+    "lock": 4,
+    "ice": 4
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "l.kill.l",
+    "b.b..i.b",
+    "..bibb..",
+    "..bbib.."
+   ],
+   "_rate": 39,
+   "_target": 40
+  },
+  {
+   "id": 76,
+   "difficulty": "normal",
+   "seed": 76901,
+   "pool": "normal",
+   "moves": 21,
+   "goals": {
+    "gem": 4
+   },
+   "board": [
+    "o......g",
+    "s......s",
+    "........",
+    "........",
+    "........",
+    "........",
+    "g.g..o.o",
+    "g......o"
+   ],
+   "_rate": 54,
+   "_target": 54
+  },
+  {
+   "id": 77,
+   "difficulty": "normal",
+   "seed": 77693,
+   "pool": "normal",
+   "moves": 36,
+   "goals": {
+    "wood": 6,
+    "lock": 3
+   },
+   "board": [
+    ".w....b.",
+    ".lb..wb.",
+    "........",
+    "..wbbb..",
+    "wb....bb",
+    "........",
+    ".v....b.",
+    "ll.kw.bb"
+   ],
+   "_rate": 50,
+   "_target": 54
+  },
+  {
+   "id": 78,
+   "difficulty": "normal",
+   "seed": 78733,
+   "pool": "normal",
+   "moves": 40,
+   "goals": {
+    "score": 1300
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    ".btbobo.",
+    "bbb..onn",
+    "..bbbb.."
+   ],
+   "timer": 14,
+   "_rate": 51,
+   "_target": 53
+  },
+  {
+   "id": 79,
+   "difficulty": "normal",
+   "seed": 79711,
+   "pool": "normal",
+   "moves": 20,
+   "goals": {
+    "gem": 4,
+    "lock": 3,
+    "snow": 4
+   },
+   "board": [
+    "........",
+    "..g..b..",
+    "..o..b..",
+    "........",
+    "........",
+    "..bggg..",
+    "........",
+    ".lllooko"
+   ],
+   "_rate": 57,
+   "_target": 53
+  },
+  {
+   "id": 80,
+   "difficulty": "super",
+   "seed": 80782,
+   "pool": "hard",
+   "moves": 27,
+   "goals": {
+    "gem": 4,
+    "lock": 3,
+    "snow": 4
+   },
+   "board": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "o.glol.k",
+    ".olgoii.",
+    ".gb..bg.",
+    ".b....b."
+   ],
+   "_rate": 24,
+   "_target": 25
   }
  ],
- "_note": "레벨 목록. board 글자: . 빈칸 / b 블록 / g 보석 든 블록 / w 나무 상자 / v 보석 든 나무 상자 / i 얼음 / n 덩굴 / s 돌 / t 시한폭탄 (timer = 처음 숫자). isNew = 이 레벨에서 처음 나오는 장애물. moves = 쓸 수 있는 블록 수. _rate = 자동 플레이 첫 시도 성공률(%). npm run levels로 다시 만든다."
+ "_note": "레벨 목록. board 글자: . 빈칸 / b 블록 / g 보석 든 블록 / w 나무 상자 / v 보석 든 나무 상자 / i 얼음 / n 덩굴 / s 돌 / t 시한폭탄 (timer = 처음 숫자) / o 눈 더미 / l 자물쇠 상자 / k 열쇠 든 블록. isNew = 이 레벨에서 처음 나오는 장애물. moves = 쓸 수 있는 블록 수. _rate = 자동 플레이 첫 시도 성공률(%). npm run levels로 다시 만든다."
 }

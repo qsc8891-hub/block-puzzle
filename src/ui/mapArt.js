@@ -1106,6 +1106,177 @@ function pyramid(ctx) {
   fill(ctx, '#3a1e0a');
 }
 
+// ---------- 눈꽃 설산 ----------
+
+// 눈 덮인 전나무: 전나무 층마다 위쪽에 흰 눈
+const SNOW_PINE = { line: '#123a3a', light: '#7ad0b0', mid: '#2a8a74', dark: '#145448' };
+function pineSnow(ctx) {
+  const pal = SNOW_PINE;
+  softSpot(ctx, 54, 142, 36, 10, '#3a5a8a', 0.4);
+  trunk(ctx, 50, 144, 116, 10);
+  const tiers = [[60, 124, 46, 6], [34, 92, 37, 5], [10, 60, 27, 4]];
+  for (const [top, bot, hw, n] of tiers) {
+    tierPath(ctx, 50, top, bot, hw, n);
+    stroke(ctx, pal.line, 6);
+  }
+  for (const [top, bot, hw, n] of tiers) {
+    tierPath(ctx, 50, top, bot, hw, n);
+    fill(ctx, lin(ctx, 50 - hw, top, 50 + hw, bot, [pal.light, pal.mid, pal.dark]));
+    clipped(ctx, () => tierPath(ctx, 50, top, bot, hw, n), () => {
+      // 위쪽 눈 덮개 (아래 끝이 물결)
+      const h = (bot - top) * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, top - 4);
+      ctx.lineTo(100, top - 4);
+      ctx.lineTo(100, top + h);
+      for (let x = 100; x >= 0; x -= 10) ctx.quadraticCurveTo(x - 5, top + h + (x % 20 ? 7 : -2), x - 10, top + h);
+      ctx.closePath();
+      fill(ctx, lin(ctx, 0, top, 0, top + h, ['#ffffff', '#e6f4ff']));
+      ctx.fillStyle = lin(ctx, 0, bot - 12, 0, bot + 8, [rgba(pal.dark, 0), rgba(pal.dark, 0.7)]);
+      ctx.fillRect(0, bot - 12, 100, 22);
+    });
+    tierPath(ctx, 50, top, bot, hw, n);
+    stroke(ctx, rgba(pal.line, 0.9), 1.6);
+  }
+  circle(ctx, 46, 18, 2.4);
+  fill(ctx, '#ffffff');
+}
+
+// 눈사람: 몸 두 덩이 + 모자 + 목도리 + 당근 코
+function snowman(ctx) {
+  softSpot(ctx, 40, 104, 30, 7, '#3a5a8a', 0.4);
+  for (const [y, r] of [[78, 26], [42, 19]]) {
+    circle(ctx, 40, y, r + 2.6);
+    fill(ctx, '#4a6a9a');
+    circle(ctx, 40, y, r);
+    fill(ctx, rad(ctx, 32, y - r * 0.5, 0, r * 1.4, ['#ffffff', '#eef6ff', '#bcd4f0']));
+  }
+  // 목도리
+  rrect(ctx, 22, 56, 36, 9, 4);
+  fill(ctx, '#ff4d6a');
+  rrect(ctx, 44, 60, 9, 20, 4);
+  fill(ctx, '#e0304e');
+  // 모자
+  rrect(ctx, 24, 22, 32, 6, 3);
+  fill(ctx, '#2a2a48');
+  rrect(ctx, 29, 4, 22, 20, 4);
+  fill(ctx, lin(ctx, 29, 0, 51, 0, ['#5a5a80', '#2a2a48']));
+  rrect(ctx, 29, 16, 22, 4, 1);
+  fill(ctx, '#ff4d6a');
+  // 눈·코·단추
+  for (const [x, y] of [[34, 38], [46, 38]]) {
+    circle(ctx, x, y, 2.4);
+    fill(ctx, '#1a1a2a');
+  }
+  ctx.beginPath();
+  ctx.moveTo(40, 43);
+  ctx.lineTo(54, 46);
+  ctx.lineTo(40, 47);
+  ctx.closePath();
+  fill(ctx, '#ff8a2a');
+  for (const y of [72, 84]) {
+    circle(ctx, 40, y, 2.6);
+    fill(ctx, '#1a1a2a');
+  }
+  // 나뭇가지 팔
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(18, 70);
+  ctx.lineTo(4, 58);
+  ctx.moveTo(9, 63);
+  ctx.lineTo(6, 54);
+  ctx.moveTo(62, 70);
+  ctx.lineTo(76, 60);
+  stroke(ctx, '#6e4220', 3);
+  ctx.lineCap = 'butt';
+}
+
+// 얼음 바위
+function iceRock(ctx) {
+  softSpot(ctx, 36, 48, 34, 8, '#3a5a8a', 0.4);
+  rockShape(ctx, [[8, 46], [6, 30], [18, 14], [38, 8], [56, 14], [66, 30], [64, 46]], '#9ad8f4', false, 3);
+  rockShape(ctx, [[58, 48], [58, 40], [64, 36], [72, 38], [74, 48]], '#7ac0ea', false, 1);
+  // 꼭대기 눈
+  ctx.beginPath();
+  ctx.moveTo(16, 18);
+  ctx.quadraticCurveTo(36, 2, 58, 16);
+  ctx.quadraticCurveTo(48, 22, 38, 18);
+  ctx.quadraticCurveTo(26, 24, 16, 18);
+  fill(ctx, '#ffffff');
+}
+
+// 작은 눈 더미
+function snowMound(ctx) {
+  softSpot(ctx, 30, 34, 28, 6, '#4a6a9a', 0.35);
+  const p = () => {
+    ctx.beginPath();
+    ctx.moveTo(4, 34);
+    ctx.quadraticCurveTo(10, 14, 24, 16);
+    ctx.quadraticCurveTo(34, 6, 46, 16);
+    ctx.quadraticCurveTo(58, 18, 58, 34);
+    ctx.closePath();
+  };
+  p();
+  stroke(ctx, '#7a9acc', 3);
+  p();
+  fill(ctx, lin(ctx, 0, 8, 0, 34, ['#ffffff', '#e8f4ff', '#c4dcf6']));
+  ellipse(ctx, 26, 18, 7, 3, -0.3);
+  fill(ctx, 'rgba(255,255,255,0.95)');
+}
+
+// 이글루 (66레벨 근처 큰 장식)
+function igloo(ctx) {
+  softSpot(ctx, 80, 104, 76, 12, '#3a5a8a', 0.45);
+  const dome = () => {
+    ctx.beginPath();
+    ctx.moveTo(8, 102);
+    ctx.bezierCurveTo(8, 20, 152, 20, 152, 102);
+    ctx.closePath();
+  };
+  dome();
+  stroke(ctx, '#4a6a9a', 6);
+  dome();
+  fill(ctx, lin(ctx, 20, 30, 140, 102, ['#ffffff', '#e6f2ff', '#b4cff0']));
+  clipped(ctx, dome, () => {
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(90,130,190,0.55)';
+    for (let y = 46, row = 0; y < 102; y += 14, row++) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(160, y);
+      ctx.stroke();
+      for (let x = row % 2 ? 10 : 28; x < 160; x += 36) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + 14);
+        ctx.stroke();
+      }
+    }
+    ellipse(ctx, 56, 44, 30, 14, -0.3);
+    fill(ctx, 'rgba(255,255,255,0.7)');
+  });
+  // 입구
+  const door = () => {
+    ctx.beginPath();
+    ctx.moveTo(100, 102);
+    ctx.lineTo(100, 78);
+    ctx.bezierCurveTo(100, 58, 136, 58, 136, 78);
+    ctx.lineTo(136, 102);
+    ctx.closePath();
+  };
+  door();
+  stroke(ctx, '#4a6a9a', 5);
+  door();
+  fill(ctx, lin(ctx, 0, 62, 0, 102, ['#eaf4ff', '#bcd4f0']));
+  ctx.beginPath();
+  ctx.moveTo(108, 102);
+  ctx.lineTo(108, 82);
+  ctx.bezierCurveTo(108, 70, 128, 70, 128, 82);
+  ctx.lineTo(128, 102);
+  ctx.closePath();
+  fill(ctx, '#2a3a6a');
+}
+
 // ---------- 목록: [폭, 높이, 바닥 x, 바닥 y, 그리기] ----------
 
 const LIST = {
@@ -1154,6 +1325,11 @@ const LIST = {
   mesa: [94, 64, 46, 56, mesa],
   dryBush: [52, 40, 26, 36, dryBush],
   pyramid: [206, 150, 104, 142, pyramid],
+  pineSnow: [100, 150, 50, 144, pineSnow],
+  snowman: [80, 110, 40, 104, snowman],
+  iceRock: [80, 54, 36, 48, iceRock],
+  snowMound: [62, 40, 30, 34, snowMound],
+  igloo: [160, 112, 80, 104, igloo],
 };
 
 export const SPRITES = {};

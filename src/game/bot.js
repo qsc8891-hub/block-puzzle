@@ -1,6 +1,6 @@
 // 자동 플레이 (레벨 난이도 재기용). 손에 든 블록 3개를 놓는 순서와 자리를 함께 따져 본다(빔 탐색).
 // 사람처럼 가끔 덜 좋은 수를 두도록 noise(흔들림)를 준다: 0 = 늘 가장 좋은 수, 클수록 서툰 사람.
-import { N, EMPTY, TIMER, VINE, simulate, canPlace, fitsAnywhere } from './engine.js';
+import { N, EMPTY, TIMER, VINE, LOCK, simulate, canPlace, fitsAnywhere } from './engine.js';
 
 const BEAM = 8;
 
@@ -35,7 +35,7 @@ function gauss(rng) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-// want: 아직 모아야 하는 목표 { gem, wood, ice, vine, timer }
+// want: 아직 모아야 하는 목표 { gem, wood, ice, vine, timer, snow, lock }
 function expand(node, tray, want) {
   const out = [];
   for (const slot of node.left) {
@@ -54,10 +54,12 @@ function expand(node, tray, want) {
           + (want.ice ? g.ice * 45 + s.cracked.length * 25 : 0)
           + g.vine * (want.vine ? 45 : 20) // 덩굴은 목표가 아니어도 없애는 게 좋다
           + g.timer * (want.timer ? 45 : 0) + s.cleared.filter((i) => node.urgent?.has(i)).length * 120 // 터지기 직전 폭탄
+          + g.snow * (want.snow ? 45 : 0) + g.lock * (want.lock ? 45 : 0)
+          + (node.locked && s.keys ? 90 : 0) // 열쇠를 지우면 자물쇠가 열린다
           + (!s.cleared.length && !s.cracked.length && node.vines ? -12 : 0) // 아무것도 못 지우면 덩굴이 번짐
           + (p.bomb ? s.cleared.length * 3 : 0);
         out.push({
-          k: s.k, gem, hp: s.hp, urgent: node.urgent, vines: node.vines, left: node.left.filter((x) => x !== slot),
+          k: s.k, gem, hp: s.hp, urgent: node.urgent, vines: node.vines, locked: node.locked && !s.keys, left: node.left.filter((x) => x !== slot),
           acc: node.acc + reward, first: node.first || { slot, r, c },
           v: node.acc + reward + boardValue(s.k),
         });
@@ -75,12 +77,13 @@ export function chooseMove(game, rng, noise = 0) {
   for (const [k, g] of Object.entries(game.goals)) if (k !== 'score') want[k] = g.got < g.need;
   // 시한폭탄 숫자가 작으면 그 폭탄 칸을 꼭 지우려고 한다
   const urgent = new Set();
-  let vines = 0;
+  let vines = 0, locked = 0;
   for (let i = 0; i < 64; i++) {
     if (game.kind[i] === TIMER && game.timer[i] <= 4) urgent.add(i);
     if (game.kind[i] === VINE) vines++;
+    if (game.kind[i] === LOCK) locked++;
   }
-  let level = [{ k: game.kind, gem: game.gem, hp: game.hp, urgent, vines, left, acc: 0, first: null, v: 0 }];
+  let level = [{ k: game.kind, gem: game.gem, hp: game.hp, urgent, vines, locked, left, acc: 0, first: null, v: 0 }];
   let finished = [];
   for (let depth = 0; depth < left.length; depth++) {
     let next = [];

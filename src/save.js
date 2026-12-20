@@ -24,6 +24,7 @@ function defaults() {
     theme: 'sky',
     themesOwned: [], // 코인으로 산 테마
     dailyDone: '', // 오늘의 퍼즐을 깬 날 (YYYY-MM-DD)
+    dailyPick: null, // 오늘 고른 오늘의 퍼즐 { day, id }
     attendCount: 0, // 출석 보상을 받은 날 수
     attendLast: '', // 마지막으로 받은 날
   };

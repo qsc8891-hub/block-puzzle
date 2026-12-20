@@ -1,6 +1,6 @@
 // 아이콘과 판 위의 블록·보석·나무상자 — 캔버스 붓(paint.js)으로 칠한다.
 // 모든 그림이 같은 규칙: 진한 같은 계열 테두리 → 위가 밝은 그라데이션 몸 → 위쪽 유리 반짝임 → 하얀 점.
-// 키 이름: ic_coin, ic_heart ... (makeIcons), blk1~7, gem, wood, bomb, slot, ice2, ice1, vine, stone, tbomb (makeBoardArt)
+// 키 이름: ic_coin, ic_heart ... (makeIcons), blk1~7, gem, wood, bomb, slot, ice2, ice1, vine, stone, tbomb, snow, lock, lockopen, key (makeBoardArt)
 import { canvasTex, lit, dim, rgba, circle, ellipse, rrect, lin, rad, fill, stroke, clipped } from './paint.js';
 
 // 블록 색과 빈칸 색은 테마가 바꾼다 (src/game/theme.js)
@@ -315,8 +315,143 @@ function paintTimer(ctx, x, y, s) {
   fill(ctx, 'rgba(255,255,255,0.55)');
 }
 
+// 눈 더미: 연하늘 칸 위에 몽실몽실 흰 눈 세 덩이
+function paintSnow(ctx, x, y, s) {
+  const r = s * 0.24;
+  rrect(ctx, x + s * 0.02, y + s * 0.04, s * 0.96, s * 0.94, r);
+  fill(ctx, '#5a8ac8');
+  const body = () => rrect(ctx, x + s * 0.05, y + s * 0.03, s * 0.9, s * 0.86, r * 0.9);
+  body();
+  fill(ctx, lin(ctx, 0, y, 0, y + s * 0.9, ['#dff4ff', '#b4dcf8', '#8cc0ec']));
+  const puff = () => {
+    ctx.beginPath();
+    for (const [a, b, rr] of [[0.3, 0.6, 0.24], [0.68, 0.58, 0.25], [0.5, 0.4, 0.27], [0.5, 0.7, 0.22]]) {
+      ctx.moveTo(x + s * (a + rr), y + s * b);
+      ctx.arc(x + s * a, y + s * b, s * rr, 0, Math.PI * 2);
+    }
+  };
+  ctx.save();
+  ctx.translate(0, s * 0.04);
+  puff();
+  fill(ctx, 'rgba(60,110,170,0.35)');
+  ctx.restore();
+  puff();
+  fill(ctx, lin(ctx, 0, y + s * 0.15, 0, y + s * 0.92, ['#ffffff', '#f2faff', '#cfe6fa']));
+  clipped(ctx, puff, () => {
+    ellipse(ctx, x + s * 0.5, y + s * 0.92, s * 0.5, s * 0.2);
+    fill(ctx, 'rgba(120,170,220,0.35)');
+  });
+  ellipse(ctx, x + s * 0.4, y + s * 0.26, s * 0.1, s * 0.05, -0.4);
+  fill(ctx, 'rgba(255,255,255,0.95)');
+  // 작은 눈꽃
+  ctx.save();
+  ctx.translate(x + s * 0.74, y + s * 0.22);
+  for (let k = 0; k < 3; k++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.08, 0);
+    ctx.lineTo(s * 0.08, 0);
+    stroke(ctx, '#ffffff', s * 0.025);
+  }
+  ctx.restore();
+  twinkle(ctx, x + s * 0.2, y + s * 0.3, s * 0.06);
+}
+
+// 자물쇠 상자: 보랏빛 쇠 상자 + 가운데 금색 자물쇠. open = 자물쇠 고리가 열리고 상자가 밝아짐
+function paintLockBox(ctx, x, y, s, open) {
+  const r = s * 0.16;
+  rrect(ctx, x + s * 0.02, y + s * 0.04, s * 0.96, s * 0.94, r);
+  fill(ctx, open ? '#2a5a7a' : '#2a1c5a');
+  const body = () => rrect(ctx, x + s * 0.05, y + s * 0.03, s * 0.9, s * 0.86, r * 0.9);
+  body();
+  fill(ctx, lin(ctx, 0, y, 0, y + s * 0.9, open ? ['#c8f4ff', '#7ac8e8', '#4a94c4'] : ['#b4a4ff', '#7a62d8', '#4a34a0']));
+  clipped(ctx, body, () => {
+    // 쇠띠 두 줄
+    for (const py of [0.28, 0.66]) {
+      ctx.fillStyle = open ? 'rgba(20,70,110,0.3)' : 'rgba(25,10,70,0.35)';
+      ctx.fillRect(x, y + s * py, s, s * 0.08);
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      ctx.fillRect(x, y + s * py, s, s * 0.02);
+    }
+  });
+  rrect(ctx, x + s * 0.1, y + s * 0.08, s * 0.8, s * 0.76, r * 0.6);
+  stroke(ctx, open ? 'rgba(30,90,130,0.7)' : 'rgba(30,15,80,0.7)', s * 0.045);
+  for (const [a, b] of [[0.15, 0.13], [0.85, 0.13], [0.15, 0.79], [0.85, 0.79]]) {
+    circle(ctx, x + a * s, y + b * s, s * 0.04);
+    fill(ctx, rad(ctx, x + a * s - 1, y + b * s - 1, 0, s * 0.05, ['#ffffff', open ? '#7ab4d4' : '#9a8ad0']));
+  }
+  // 자물쇠 고리
+  ctx.save();
+  const cx = x + s * 0.5, cy = y + s * 0.42;
+  if (open) {
+    ctx.translate(cx + s * 0.13, cy);
+    ctx.rotate(0.55);
+    ctx.translate(-cx - s * 0.13, -cy - s * 0.06);
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, s * 0.12, Math.PI, 0);
+  ctx.lineTo(cx + s * 0.12, cy + s * 0.08);
+  ctx.moveTo(cx - s * 0.12, cy + s * 0.08);
+  ctx.lineTo(cx - s * 0.12, cy);
+  ctx.lineCap = 'round';
+  stroke(ctx, '#5a3a00', s * 0.09);
+  ctx.beginPath();
+  ctx.arc(cx, cy, s * 0.12, Math.PI, 0);
+  ctx.lineTo(cx + s * 0.12, cy + s * 0.08);
+  ctx.moveTo(cx - s * 0.12, cy + s * 0.08);
+  ctx.lineTo(cx - s * 0.12, cy);
+  stroke(ctx, lin(ctx, cx - s * 0.12, 0, cx + s * 0.12, 0, ['#ffffff', '#dfe6f2', '#9aa6bc']), s * 0.05);
+  ctx.restore();
+  // 자물쇠 몸통
+  rrect(ctx, x + s * 0.3, y + s * 0.46, s * 0.4, s * 0.32, s * 0.08);
+  fill(ctx, '#6a3e00');
+  rrect(ctx, x + s * 0.31, y + s * 0.47, s * 0.38, s * 0.29, s * 0.07);
+  fill(ctx, lin(ctx, 0, y + s * 0.47, 0, y + s * 0.76, ['#fff2a0', '#ffc93c', '#e08a10']));
+  circle(ctx, x + s * 0.5, y + s * 0.58, s * 0.045);
+  fill(ctx, '#6a3e00');
+  rrect(ctx, x + s * 0.485, y + s * 0.6, s * 0.03, s * 0.09, s * 0.015);
+  fill(ctx, '#6a3e00');
+  rrect(ctx, x + s * 0.34, y + s * 0.49, s * 0.16, s * 0.04, s * 0.02);
+  fill(ctx, 'rgba(255,255,255,0.7)');
+  if (open) twinkle(ctx, x + s * 0.78, y + s * 0.24, s * 0.09);
+  rrect(ctx, x + s * 0.16, y + s * 0.07, s * 0.4, s * 0.04, s * 0.02);
+  fill(ctx, 'rgba(255,255,255,0.5)');
+}
+
+// 열쇠: 블록 위에 얹는 금색 열쇠 (보석처럼 블록 안에 들어 있음)
+function paintKey(ctx, x, y, s) {
+  ctx.save();
+  ctx.translate(x + s * 0.5, y + s * 0.5);
+  ctx.rotate(-0.75);
+  const shape = () => {
+    ctx.beginPath();
+    ctx.arc(-s * 0.2, 0, s * 0.17, 0, Math.PI * 2);
+    ctx.moveTo(-s * 0.06, -s * 0.055);
+    ctx.lineTo(s * 0.36, -s * 0.055);
+    ctx.lineTo(s * 0.36, s * 0.16);
+    ctx.lineTo(s * 0.27, s * 0.16);
+    ctx.lineTo(s * 0.27, s * 0.055);
+    ctx.lineTo(s * 0.19, s * 0.055);
+    ctx.lineTo(s * 0.19, s * 0.13);
+    ctx.lineTo(s * 0.1, s * 0.13);
+    ctx.lineTo(s * 0.1, s * 0.055);
+    ctx.lineTo(-s * 0.06, s * 0.055);
+    ctx.closePath();
+  };
+  ctx.lineJoin = 'round';
+  shape();
+  stroke(ctx, '#5a3400', s * 0.08);
+  shape();
+  fill(ctx, lin(ctx, 0, -s * 0.17, 0, s * 0.17, ['#fff6b0', '#ffcc3a', '#e08a10']));
+  circle(ctx, -s * 0.2, 0, s * 0.07);
+  fill(ctx, '#7a4a00');
+  ellipse(ctx, -s * 0.26, -s * 0.08, s * 0.05, s * 0.025, -0.5);
+  fill(ctx, 'rgba(255,255,255,0.85)');
+  ctx.restore();
+}
+
 // 목표 칸에 쓰는 그림 이름
-export const GOAL_TEX = { gem: 'gem', wood: 'wood', ice: 'ice2', vine: 'vine', timer: 'tbomb' };
+export const GOAL_TEX = { gem: 'gem', wood: 'wood', ice: 'ice2', vine: 'vine', timer: 'tbomb', snow: 'snow', lock: 'lock' };
 
 // 판 위의 그림 (게임 화면)
 export function makeBoardArt(scene, CELL) {
@@ -330,6 +465,10 @@ export function makeBoardArt(scene, CELL) {
   canvasTex(scene, 'vine', CELL, CELL, (ctx) => paintVine(ctx, 0, 0, CELL));
   canvasTex(scene, 'stone', CELL, CELL, (ctx) => paintStone(ctx, 0, 0, CELL));
   canvasTex(scene, 'tbomb', CELL, CELL, (ctx) => paintTimer(ctx, 0, 0, CELL));
+  canvasTex(scene, 'snow', CELL, CELL, (ctx) => paintSnow(ctx, 0, 0, CELL));
+  canvasTex(scene, 'lock', CELL, CELL, (ctx) => paintLockBox(ctx, 0, 0, CELL, false));
+  canvasTex(scene, 'lockopen', CELL, CELL, (ctx) => paintLockBox(ctx, 0, 0, CELL, true));
+  canvasTex(scene, 'key', CELL, CELL, (ctx) => paintKey(ctx, 0, 0, CELL));
 }
 
 // ---------- 아이콘 (96 × 96) ----------

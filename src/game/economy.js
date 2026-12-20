@@ -194,7 +194,8 @@ export function addWin() {
 // ---------- 광고 (하루 횟수) ----------
 // kind: 'shop' = 상점 코인·부스터, 'heart' = 하트 받기, 'double' = 상자 두 배
 
-const today = () => new Date().toISOString().slice(0, 10);
+// 폰 시간 기준 날짜 (예전엔 세계 표준 시간이라 한국에선 아침 9시에 바뀌었음)
+const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const adLimit = (kind) => (kind === 'shop' ? eco.ads.perDay : eco.ads[kind].perDay);
 
 export function adsLeft(kind = 'shop') {

@@ -1,4 +1,4 @@
-// 레벨 만들기 (지금 60개): 판 모양(패턴)과 목표를 정하고, 자동 플레이로 "첫 시도 성공률"이 목표에 맞도록 블록 수를 고른다.
+// 레벨 만들기 (지금 80개): 판 모양(패턴)과 목표를 정하고, 자동 플레이로 "첫 시도 성공률"이 목표에 맞도록 블록 수를 고른다.
 //   실행: npm run levels  → data/levels.json
 //   레벨을 손으로 고치고 싶으면 data/levels.json을 바로 고쳐도 된다 (npm run check로 성공률 다시 재기)
 import fs from 'node:fs';
@@ -44,11 +44,16 @@ const PATTERNS = {
   twin: (r, c) => r >= 1 && r <= 6 && (c <= 2 || c >= 5),
   zigzag: (r, c) => (Math.floor(r / 2) % 2 === 0 ? c < 5 : c > 2),
   arrow: (r, c) => Math.abs(c - 3.5) <= r - 1 && r <= 4 || (r > 4 && c >= 2 && c <= 5),
+  // 61~ 새 모양 (눈꽃 설산)
+  mountain: (r, c) => Math.abs(c - 3.5) <= r * 0.6 + 0.5,
+  flake: (r, c) => r === c || r + c === 7 || r === 3 || r === 4 || c === 3 || c === 4,
+  wave: (r, c) => (r + Math.round(Math.sin(c * 0.9) * 1.5)) % 3 !== 0,
+  bowl: (r, c) => r >= 5 || c <= 1 || c >= 6,
 };
 
 // 판 만들기 (좌우 대칭). density: 패턴 칸 중 채울 비율
-// 장애물: ices 얼음 / vines 덩굴 / stones 돌(좌우 짝으로) / timers 시한폭탄
-function makeBoard(rng, { pattern = 'random', density = 0.4, gems = 0, woods = 0, woodGems = 0, ices = 0, vines = 0, stones = 0, timers = 0, mirror = true }) {
+// 장애물: ices 얼음 / vines 덩굴 / stones 돌(좌우 짝으로) / timers 시한폭탄 / snows 눈 더미 / locks 자물쇠 상자 / keys 열쇠 든 블록
+function makeBoard(rng, { pattern = 'random', density = 0.4, gems = 0, woods = 0, woodGems = 0, ices = 0, vines = 0, stones = 0, timers = 0, snows = 0, locks = 0, keys = 0, mirror = true }) {
   const g = Array.from({ length: N }, () => Array(N).fill('.'));
   const inPat = PATTERNS[pattern];
   for (let r = 0; r < N; r++)
@@ -99,8 +104,11 @@ function makeBoard(rng, { pattern = 'random', density = 0.4, gems = 0, woods = 0
   const put = (n, ch) => {
     for (let t = 0; t < n && k < rest.length; t++, k++) g[rest[k][0]][rest[k][1]] = ch;
   };
+  put(keys, 'k'); // 열쇠는 가장 지우기 쉬운 자리에
   put(timers, 't');
+  put(locks, 'l');
   put(ices, 'i');
+  put(snows, 'o');
   put(vines, 'n');
   put(woodGems, 'v');
   put(woods, 'w');
@@ -111,7 +119,7 @@ function makeBoard(rng, { pattern = 'random', density = 0.4, gems = 0, woods = 0
 function countBoard(board) {
   const s = [...board.join('')];
   const n = (...ch) => s.filter((x) => ch.includes(x)).length;
-  return { gem: n('g', 'v'), wood: n('w', 'v'), ice: n('i'), vine: n('n'), timer: n('t') };
+  return { gem: n('g', 'v'), wood: n('w', 'v'), ice: n('i'), vine: n('n'), timer: n('t'), snow: n('o'), lock: n('l') };
 }
 
 // ---------- 레벨 목록 ----------
@@ -186,6 +194,28 @@ const SPECS = [
   { id: 58, goal: 'score', score: 1250, pool: 'normal', timer: 14, gen: { pattern: 'ring', density: 0.55, vines: 3, timers: 1 } },
   { id: 59, goal: ['gem', 'timer'], pool: 'normal', timer: 12, gen: { pattern: 'hourglass', density: 0.55, gems: 7, timers: 2, stones: 2 } },
   { id: 60, goal: ['gem', 'ice', 'vine'], pool: 'hard', timer: 14, gen: { pattern: 'random', density: 0.55, gems: 4, woods: 5, woodGems: 2, ices: 4, vines: 2, timers: 1 } },
+  // 61~70: 눈꽃 설산 — 눈 더미 등장 (옆 칸만 지워져도 녹음)
+  { id: 61, goal: 'snow', pool: 'normal', isNew: 'snow', tip: '눈 더미는 바로 옆 칸이 지워지기만 해도\n녹아 없어져요!', gen: { pattern: 'bottom', density: 0.5, snows: 5 } },
+  { id: 62, goal: ['gem', 'snow'], pool: 'normal', gen: { pattern: 'mountain', density: 0.5, gems: 4, snows: 5 } },
+  { id: 63, goal: ['wood', 'snow'], pool: 'normal', gen: { pattern: 'lower', density: 0.55, woods: 5, snows: 6 } },
+  { id: 64, goal: 'score', score: 1200, pool: 'normal', gen: { pattern: 'flake', density: 0.45, snows: 6 } },
+  { id: 65, goal: ['snow', 'ice'], pool: 'hard', gen: { pattern: 'lower', density: 0.55, ices: 5, snows: 8 } },
+  { id: 66, goal: 'gem', pool: 'normal', gen: { pattern: 'bowl', density: 0.55, gems: 7, snows: 4, stones: 2 } },
+  { id: 67, goal: ['wood', 'vine'], pool: 'normal', gen: { pattern: 'wave', density: 0.5, woods: 5, woodGems: 1, vines: 3, snows: 3 } },
+  { id: 68, goal: 'score', score: 1350, pool: 'normal', timer: 14, gen: { pattern: 'mountain', density: 0.55, snows: 4, timers: 1 } },
+  { id: 69, goal: ['gem', 'snow'], pool: 'normal', timer: 12, gen: { pattern: 'hourglass', density: 0.55, gems: 5, snows: 6, timers: 1 } },
+  { id: 70, goal: ['gem', 'snow', 'ice'], pool: 'hard', gen: { pattern: 'ring', density: 0.6, gems: 4, snows: 6, ices: 4, stones: 2 } },
+  // 71~80: 눈꽃 설산 뒤쪽 — 자물쇠 상자와 열쇠 등장
+  { id: 71, goal: 'lock', pool: 'normal', isNew: 'lock', tip: '자물쇠 상자는 열쇠가 든 블록을 지워야 열려요.\n열린 뒤에 줄과 함께 지워요!', gen: { pattern: 'bottom', density: 0.55, locks: 3, keys: 1 } },
+  { id: 72, goal: ['gem', 'lock'], pool: 'normal', gen: { pattern: 'mountain', density: 0.55, gems: 4, locks: 3, keys: 1 } },
+  { id: 73, goal: ['snow', 'lock'], pool: 'normal', gen: { pattern: 'lower', density: 0.55, snows: 5, locks: 3, keys: 1 } },
+  { id: 74, goal: 'score', score: 1400, pool: 'normal', gen: { pattern: 'flake', density: 0.5, locks: 2, keys: 1, snows: 3 } },
+  { id: 75, goal: ['lock', 'ice'], pool: 'hard', gen: { pattern: 'lower', density: 0.55, locks: 4, keys: 1, ices: 4 } },
+  { id: 76, goal: 'gem', pool: 'normal', gen: { pattern: 'bowl', density: 0.55, gems: 7, snows: 4, stones: 2 } },
+  { id: 77, goal: ['wood', 'lock'], pool: 'normal', gen: { pattern: 'wave', density: 0.55, woods: 5, woodGems: 1, locks: 3, keys: 1 } },
+  { id: 78, goal: 'score', score: 1300, pool: 'normal', timer: 14, gen: { pattern: 'bottom', density: 0.5, vines: 2, timers: 1, snows: 3 } },
+  { id: 79, goal: ['gem', 'lock', 'snow'], pool: 'normal', gen: { pattern: 'hourglass', density: 0.55, gems: 4, locks: 3, keys: 1, snows: 4 } },
+  { id: 80, goal: ['gem', 'lock', 'snow'], pool: 'hard', gen: { pattern: 'lower', density: 0.6, gems: 4, locks: 3, keys: 1, snows: 4, ices: 2 } },
 ];
 
 // ---------- 성공률 재기 ----------
@@ -275,7 +305,7 @@ if (isMain) {
     out.levels = out.levels.filter((x) => x.id !== lv.id).concat(lv).sort((a, b) => a.id - b.id);
     console.log(`레벨 ${String(lv.id).padStart(2)} ${lv.difficulty.padEnd(6)} 블록 ${String(lv.moves).padStart(2)}개  목표 ${JSON.stringify(lv.goals)}  성공률 ${lv._rate}% (목표 ${lv._target}%)`);
   }
-  out._note = '레벨 목록. board 글자: . 빈칸 / b 블록 / g 보석 든 블록 / w 나무 상자 / v 보석 든 나무 상자 / i 얼음 / n 덩굴 / s 돌 / t 시한폭탄 (timer = 처음 숫자). isNew = 이 레벨에서 처음 나오는 장애물. moves = 쓸 수 있는 블록 수. _rate = 자동 플레이 첫 시도 성공률(%). npm run levels로 다시 만든다.';
+  out._note = '레벨 목록. board 글자: . 빈칸 / b 블록 / g 보석 든 블록 / w 나무 상자 / v 보석 든 나무 상자 / i 얼음 / n 덩굴 / s 돌 / t 시한폭탄 (timer = 처음 숫자) / o 눈 더미 / l 자물쇠 상자 / k 열쇠 든 블록. isNew = 이 레벨에서 처음 나오는 장애물. moves = 쓸 수 있는 블록 수. _rate = 자동 플레이 첫 시도 성공률(%). npm run levels로 다시 만든다.';
   fs.writeFileSync(new URL('../data/levels.json', import.meta.url), JSON.stringify(out, null, 1));
   console.log(`끝 (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
 }
