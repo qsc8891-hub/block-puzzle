@@ -46,6 +46,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 알림(@capacitor/local-notifications): '정확한 시각 알람' 권한은 알람·달력 앱용이라 뺀다 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 
     <!-- 세로 고정이 '세로 화면 필수'로 잡혀 일부 기기(태블릿 등)에서 설치가 막히지 않게 -->
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />

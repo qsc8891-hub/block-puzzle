@@ -1,5 +1,5 @@
 {
-  "_note": "코인·하트·부스터·상점 숫자. 기획서의 '경제'와 '부스터' 칸을 옮긴 것. 바꾸면 게임에 바로 반영된다.",
+  "_note": "코인·하트·부스터·광고 보상 숫자. 유료 결제 상품은 없다 (2026-12-30). 기획서의 '경제'와 '부스터' 칸을 옮긴 것. 바꾸면 게임에 바로 반영된다.",
   "startCoins": 300,
   "hearts": { "max": 5, "regenMinutes": 30, "refillCost": 300 },
   "levelReward": { "easy": 20, "normal": 20, "hard": 40, "super": 60 },
@@ -8,6 +8,8 @@
   "pauseScreenAfterSec": 10,
   "continue": { "coinCosts": [300, 600, 900], "addMoves": 5 },
   "freeOnUnlock": 3,
+  "boosterAsCoins": 50,
+  "classicUnlock": 10,
   "boosters": {
     "rocket":  { "name": "로켓 시작",     "when": "pre", "unlock": 8,  "price": 250, "desc": "판에 로켓을 놓고 시작해요.\n로켓이 든 줄을 지우면\n가로·세로 한 줄이 더 지워져요." },
     "plus3":   { "name": "블록 +3",       "when": "pre", "unlock": 16, "price": 200, "desc": "쓸 수 있는 블록이\n3개 늘어나요." },
@@ -31,8 +33,9 @@
     { "rocket": 2, "hammer": 1 }
   ],
   "ads": {
-    "_note": "perDay·coins = 상점 '광고 보고 코인·부스터'(둘이 합쳐 하루 3번). heart = 하트가 없을 때 광고 보고 하트 받기. double = 보물 상자 보상을 광고 보고 두 배로.",
+    "_note": "perDay·coins = 상점 '광고 보고 코인'. item = 부스터를 골라 광고 보고 1개 받기 (부스터마다 따로 하루 perDay번). heart = 하트가 없을 때 광고 보고 하트 받기. double = 보물 상자 보상을 광고 보고 두 배로.",
     "perDay": 3, "coins": 50,
+    "item": { "perDay": 2 },
     "heart": { "perDay": 3, "hearts": 1 },
     "double": { "perDay": 5 }
   },
@@ -40,20 +43,5 @@
   "attendance": [
     { "coins": 50 }, { "coins": 50 }, { "boosters": 1 }, { "coins": 100 },
     { "boosters": 1 }, { "coins": 150 }, { "coins": 300, "boosters": 2 }
-  ],
-  "shop": {
-    "_note": "상품 번호(id)는 플레이 콘솔 인앱 상품과 같게. 모두 '여러 번 사는 상품'으로 만든다 (시작 묶음은 게임이 한 번만 보여 줌). infiniteMin = 무한 하트 몇 분.",
-    "starter": { "id": "starter_pack", "name": "시작 묶음", "price": "1,200원", "coins": 800, "boosters": { "hammer": 2, "rocket": 2, "shuffle": 2 }, "infiniteMin": 60 },
-    "bundles": [
-      { "id": "bundle_small", "name": "도전 묶음", "price": "2,500원", "coins": 1000, "boosters": { "hammer": 1, "rocket": 1, "shuffle": 1 }, "infiniteMin": 60 },
-      { "id": "bundle_mid", "name": "든든 묶음", "price": "5,900원", "coins": 2500, "boosters": { "hammer": 2, "rocket": 2, "shuffle": 2, "line": 1 }, "infiniteMin": 180, "tag": "인기" },
-      { "id": "bundle_big", "name": "왕 묶음", "price": "12,000원", "coins": 6000, "boosters": { "hammer": 4, "rocket": 4, "shuffle": 4, "line": 2 }, "infiniteMin": 360, "tag": "최고 이득" }
-    ],
-    "coinPacks": [
-      { "id": "coins_500", "coins": 500, "price": "1,200원" },
-      { "id": "coins_1200", "coins": 1200, "price": "2,500원", "tag": "인기" },
-      { "id": "coins_3000", "coins": 3000, "price": "5,900원" },
-      { "id": "coins_7000", "coins": 7000, "price": "12,000원", "tag": "최고 이득" }
-    ]
-  }
+  ]
 }

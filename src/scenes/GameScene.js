@@ -4,18 +4,22 @@ import { W, setupCamera, ZOOM, TOP, EXTRA } from '../view.js';
 import { PuzzleGame, N, BLOCK, WOOD, ICE, VINE, STONE, TIMER, SNOW, LOCK, OPEN, GOAL_OF, GOAL_KEYS, loadPieces } from '../game/engine.js';
 import piecesJson from '../../data/pieces.json';
 import levelsJson from '../../data/levels.json';
-import { makeTextures, img, text, button, iconButton, popup, roundRect, card, toast, CELL, BLOCK_COLORS, UI_COLORS, skyBackground, paintedAt } from '../ui/kit.js';
-import { lin, rrect, fill, stroke } from '../ui/paint.js';
+import GUIDE from '../../data/guide.json';
+import { boxW, fitText, makeTextures, img, text, button, iconButton, popup, roundRect, card, toast, CELL, BLOCK_COLORS, UI_COLORS, paintedAt } from '../ui/kit.js';
+import { backdrop } from '../ui/backdrop.js';
+import { lin, rrect, fill, stroke, lit, dim, rgba, clipped, softSpot } from '../ui/paint.js';
 import { Fx } from '../ui/fx.js';
 import { Music } from '../game/music.js';
 import { icon, GOAL_TEX } from '../ui/icons.js';
 import { showLevelStart, showBuyBooster, showHearts, showNewBoosters, showReward } from '../ui/dialogs.js';
-import { rewardAd } from '../platform/index.js';
+import { HandGuide, guideOn } from '../ui/handGuide.js';
+import { rewardAd, adOnScreen } from '../platform/index.js';
 import { Sound, buzz } from '../game/sound.js';
-import { applyTheme } from '../game/theme.js';
+import { applyTheme, THEMES } from '../game/theme.js';
 import * as Daily from '../game/daily.js';
 import { Save } from '../save.js';
 import * as E from '../game/economy.js';
+import { LOCALE, isKo } from '../i18n/index.js';
 
 const PIECES = loadPieces(piecesJson);
 export const LEVELS = levelsJson.levels;
@@ -55,6 +59,8 @@ export class GameScene extends Phaser.Scene {
     this.levelId = data.levelId || 1;
     this.pre = data.pre || {};
     this.giftLeft = { ...(data.gift || {}) };
+    this.preUsed = data.used || [];
+    this.itemUsed = false; // 판 중 부스터를 썼나
   }
 
   create() {
@@ -72,6 +78,7 @@ export class GameScene extends Phaser.Scene {
     this.adUsed = false;
     this.preRes = this.level ? this.pg.applyPre(this.pre, { smallIds: E.ECO.smallPieces, smallCount: E.ECO.smallCount }) : { rockets: [] };
     this.target = null;
+    this.guide = guideOn(this) ? new HandGuide(this, { bx: BX, by: BY, trayPos: (sl, p) => this.trayPos(sl, p), trayScale: (p) => this.trayScale(p) }) : null;
     this.busy = true;
     this.sprites = new Array(64).fill(null);
     this.trayViews = [null, null, null];
@@ -113,7 +120,7 @@ export class GameScene extends Phaser.Scene {
     const onShow = () => {
       const away = Date.now() - (this.hiddenAt || Date.now());
       this.hiddenAt = 0;
-      if (away >= E.ECO.pauseScreenAfterSec * 1000 && this.pg.status === 'play' && !this.pausePop) this.showPause();
+      if (away >= E.ECO.pauseScreenAfterSec * 1000 && this.pg.status === 'play' && !this.pausePop && !adOnScreen()) this.showPause();
     };
     ev.on('hidden', onHide);
     ev.on('visible', onShow);
@@ -129,7 +136,7 @@ export class GameScene extends Phaser.Scene {
     const pop = popup(this, 400, 300, 2500, { title: '잠깐 멈춤', titleColor: 0x3f9cff, onBack: resume });
     this.pausePop = pop;
     const P = pop.panel;
-    P.add(text(this, 0, -36, '돌아왔네요!\n판은 그대로 있어요', 24, '#ffffff', { align: 'center' }));
+    P.add(text(this, 0, -36, '돌아왔네요!\n판은 그대로 있어요', 24, '#ffffff', { align: 'center', maxW: 350, maxH: 90 }));
     P.add(button(this, 0, 70, 260, 70, '계속하기', UI_COLORS.green, resume, { size: 28 }));
   }
 
@@ -140,6 +147,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   spendBooster(id) {
+    this.itemUsed = true;
     if (this.giftLeft[id] > 0) this.giftLeft[id]--;
     else if (!E.useBooster(id)) return false;
     this.refreshBoosters();
@@ -214,6 +222,7 @@ export class GameScene extends Phaser.Scene {
   rebuildBoard() {
     for (const s of this.sprites) if (s) this.dropSprite(s);
     this.sprites = new Array(64).fill(null);
+    this.epoch = (this.epoch || 0) + 1; // 날아가던 보석이 되돌린 뒤에 세어지지 않게
     for (let i = 0; i < 64; i++) if (this.pg.kind[i]) this.makeCell(i, true);
     for (const k of GOAL_KEYS) if (this.pg.goals[k]) this.shown[k] = this.pg.goals[k].got;
   }
@@ -264,10 +273,10 @@ export class GameScene extends Phaser.Scene {
     this.targetZone.setInteractive();
     const c = this.add.container(270, TRAY_Y).setDepth(35);
     this.targetUi = c;
-    c.add(card(this, 0, 0, 500, 180, 0x2f86ea, { border: 0xffc93c, radius: 24 }));
-    c.add(icon(this, -200, -44, id, 64));
+    c.add(card(this, 0, 1, 512, 156, 0x2f86ea, { border: 0xffc93c, radius: 24 })); // 받침 테 안쪽에 쏙 들어가는 크기
+    c.add(icon(this, -204, -40, id, 60));
     const msg = id === 'hammer' ? '깨뜨릴 칸을 눌러 주세요' : '지울 줄을 눌러 주세요';
-    c.add(text(this, 20, -46, msg, 24, '#ffffff'));
+    c.add(text(this, 20, -46, msg, 24, '#ffffff', { maxW: 380, maxH: 62 }));
     if (id === 'line') {
       const mk = (x, dir, label) => {
         const on = this.target.dir === dir;
@@ -308,7 +317,7 @@ export class GameScene extends Phaser.Scene {
     if (!res) {
       Sound.invalid();
       const k = this.pg.kind[r * N + c];
-      const msg = t.id !== 'hammer' ? '빈 줄이에요' : k === STONE ? '돌은 안 깨져요' : k === LOCK ? '자물쇠는 열쇠로 먼저 열어야 해요' : '빈칸이에요';
+      const msg = t.id !== 'hammer' ? '지울 게 없는 줄이에요' : k === STONE ? '돌은 안 깨져요' : k === LOCK ? '자물쇠는 열쇠로 먼저 열어야 해요' : '빈칸이에요';
       return toast(this, msg, 700);
     }
     this.spendBooster(t.id);
@@ -382,31 +391,89 @@ export class GameScene extends Phaser.Scene {
   // ---------- 그리기 ----------
 
   drawBackground() {
-    skyBackground(this, 'game_' + this.theme.id, this.theme.sky).setDepth(0);
+    backdrop(this, this.theme).setDepth(0);
   }
 
   drawBoard() {
     const size = CELL * N;
     this.boardGlow = this.add.graphics().setDepth(1);
     const g = this.add.graphics().setDepth(1);
-    // 판 테두리: 그림자 → 하얀 테 → 진한 파랑 속판
+    // 판 테두리: 그림자 → 두꺼운 사탕 테 (위는 밝고 아래는 두께) → 움푹 파인 속판
     const F = size + 24;
     const th = this.theme;
-    paintedAt(this, 'board_frame_' + th.id, BX + size / 2, BY + size / 2, F, F, 16, (ctx) => {
-      rrect(ctx, -4, 6, F + 8, F + 8, 30);
-      fill(ctx, 'rgba(10,30,100,0.35)');
-      rrect(ctx, -6, -6, F + 12, F + 12, 30);
+    paintedAt(this, 'board_frame_' + th.id, BX + size / 2, BY + size / 2, F, F, 20, (ctx) => {
+      for (const [d, a] of [[12, 0.1], [9, 0.14], [6, 0.18]]) {
+        rrect(ctx, -d, 2, F + d * 2, F + d + 4, 28 + d);
+        fill(ctx, rgba(th.edge, a));
+      }
+      rrect(ctx, -10, -10, F + 20, F + 25, 34);
       fill(ctx, th.edge);
-      rrect(ctx, -4, -4, F + 8, F + 8, 28);
-      fill(ctx, lin(ctx, 0, -4, 0, F + 4, th.frame));
-      rrect(ctx, 0, 0, F, F, 24);
+      rrect(ctx, -8, -8, F + 16, F + 21, 32);
+      fill(ctx, lin(ctx, 0, F - 20, 0, F + 13, [dim(th.frame[2], 0.12), dim(th.frame[2], 0.38)]));
+      const ring = () => rrect(ctx, -8, -8, F + 16, F + 16, 32);
+      ring();
+      fill(ctx, lin(ctx, 0, -8, 0, F + 8, th.frame));
+      clipped(ctx, ring, () => {
+        ring();
+        stroke(ctx, 'rgba(255,255,255,0.9)', 3);
+        // 테 위의 반짝임
+        for (const [x, w] of [[34, 70], [112, 16], [F - 92, 34]]) {
+          rrect(ctx, x, -4.8, w, 3, 1.5);
+          fill(ctx, 'rgba(255,255,255,0.7)');
+        }
+      });
+      const well = () => rrect(ctx, 0, 0, F, F, 24);
+      rrect(ctx, -1.5, -1.5, F + 3, F + 3, 25.5);
+      fill(ctx, dim(th.frame[2], 0.45));
+      well();
       fill(ctx, lin(ctx, 0, 0, 0, F, th.board));
-      rrect(ctx, 0, 0, F, F, 24);
-      stroke(ctx, 'rgba(10,30,90,0.6)', 2);
+      clipped(ctx, well, () => {
+        ctx.fillStyle = lin(ctx, 0, 0, 0, 26, [rgba(th.edge, 0.85), rgba(th.edge, 0)]);
+        ctx.fillRect(0, 0, F, 26);
+        rrect(ctx, -1, -1, F + 2, F + 2, 24);
+        stroke(ctx, rgba(lit(th.board[2], 0.4), 0.35), 4);
+      });
     }).setDepth(1);
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) img(this, cx(c), cy(r), 'slot', CELL).setDepth(1);
     this.hl = this.add.graphics().setDepth(3);
     this.setGlow(0);
+    // 블록 세 개가 놓이는 받침: 판과 같은 사탕 테 + 블록마다 움푹한 자리
+    paintedAt(this, 'tray4_' + th.id, 270, TRAY_Y + 1, 524, 164, 12, (ctx) => {
+      const TW = 524, TH = 164;
+      const body = () => rrect(ctx, 0, 0, TW, TH, 28);
+      for (const [d, a] of [[7, 0.1], [4, 0.16]]) {
+        rrect(ctx, -d, 3, TW + d * 2, TH + d + 3, 30 + d);
+        fill(ctx, rgba(th.edge, a));
+      }
+      // 테: 어두운 바깥 선 → 아래 두께 → 밝은 사탕 테
+      rrect(ctx, -6, -6, TW + 12, TH + 13, 34);
+      fill(ctx, th.edge);
+      rrect(ctx, -4.5, -4.5, TW + 9, TH + 10, 32.5);
+      fill(ctx, dim(th.frame[2], 0.34));
+      const ring = () => rrect(ctx, -4.5, -4.5, TW + 9, TH + 9, 32.5);
+      ring();
+      fill(ctx, lin(ctx, 0, -5, 0, TH + 5, th.frame));
+      clipped(ctx, ring, () => {
+        ring();
+        stroke(ctx, 'rgba(255,255,255,0.85)', 2.4);
+      });
+      rrect(ctx, -1.2, -1.2, TW + 2.4, TH + 2.4, 29.2);
+      fill(ctx, dim(th.frame[2], 0.45));
+      body();
+      fill(ctx, lin(ctx, 0, 0, 0, TH, [th.slot[0], th.slot[1], th.slot[2]]));
+      clipped(ctx, body, () => {
+        ctx.fillStyle = lin(ctx, 0, 0, 0, 20, [rgba(th.edge, 0.7), rgba(th.edge, 0)]);
+        ctx.fillRect(0, 0, TW, 20);
+        // 블록 자리 세 개: 은은한 빛 + 사이의 얕은 홈 (세로로 긴 블록도 넘치지 않게 칸막이는 안 그림)
+        for (const tx of TRAY_X) softSpot(ctx, tx - 270 + TW / 2, TH * 0.56, 80, TH * 0.44, lit(th.slot[2], 0.55), 0.34);
+        for (const x of [(TRAY_X[0] + TRAY_X[1]) / 2, (TRAY_X[1] + TRAY_X[2]) / 2].map((v) => v - 270 + TW / 2)) {
+          ctx.fillStyle = lin(ctx, 0, 16, 0, TH - 16, [rgba(th.edge, 0), rgba(th.edge, 0.5), rgba(th.edge, 0.5), rgba(th.edge, 0)]);
+          ctx.fillRect(x - 1.5, 16, 3, TH - 32);
+          ctx.fillStyle = lin(ctx, 0, 16, 0, TH - 16, [rgba(lit(th.slot[2], 0.5), 0), rgba(lit(th.slot[2], 0.5), 0.5), rgba(lit(th.slot[2], 0.5), 0.5), rgba(lit(th.slot[2], 0.5), 0)]);
+          ctx.fillRect(x + 1.5, 16, 1.5, TH - 32);
+        }
+      });
+    }).setDepth(1);
   }
 
   setGlow(streak) {
@@ -472,23 +539,23 @@ export class GameScene extends Phaser.Scene {
     const back = button(this, 46, TOP + 56, 62, 58, '‹', UI_COLORS.panel, () => this.askQuit(), { size: 40, radius: 18 });
     back.setDepth(D);
     if (this.level) {
-      text(this, 270, TOP + 44, this.level.title || `레벨 ${this.level.id}`, 32).setDepth(D);
+      text(this, 270, TOP + 44, this.level.title || `레벨 ${this.level.id}`, 32, '#ffffff', { maxW: 270 }).setDepth(D);
       const d = DIFF[this.level.difficulty];
       if (d) {
-        roundRect(this, 270, TOP + 80, d.label.length * 18 + 30, 30, d.color, 1, 15).setDepth(D);
+        roundRect(this, 270, TOP + 80, boxW(d.label, 17, 18, 30), 30, d.color, 1, 15).setDepth(D);
         text(this, 270, TOP + 80, d.label, 17).setDepth(D);
       }
       // 남은 블록
       roundRect(this, 478, TOP + 58, 96, 74, UI_COLORS.panel, 1, 18).setDepth(D);
-      text(this, 478, TOP + 36, '남은 블록', 14, '#aab3ff').setDepth(D);
+      text(this, 478, TOP + 36, '남은 블록', 14, '#aab3ff', { maxW: 88 }).setDepth(D);
       this.movesText = text(this, 478, TOP + 66, '0', 34).setDepth(D);
       // 목표
       this.buildGoals();
-      this.scoreText = text(this, 270, BY + CELL * N + 36, '점수 0', 22, '#c9d0ff').setDepth(D);
+      this.scoreText = text(this, 270, BY + CELL * N + 37, '점수 0', 22, '#c9d0ff').setDepth(D);
     } else {
       text(this, 270, TOP + 44, '클래식', 30).setDepth(D);
       this.scoreText = text(this, 270, 118, '0', 54, '#ffffff', { stroke: '#123a8a', strokeThickness: 7 }).setDepth(D);
-      this.bestText = text(this, 270, 164, `최고 ${Save.data.classicBest.toLocaleString()}`, 20, '#ffd76a').setDepth(D);
+      this.bestText = text(this, 270, 164, `최고 ${Save.data.classicBest.toLocaleString(LOCALE)}`, 20, '#ffd76a').setDepth(D);
     }
   }
 
@@ -501,7 +568,7 @@ export class GameScene extends Phaser.Scene {
     let x = 270 - ((goals.length - 1) * 120) / 2;
     for (const k of goals) {
       if (k === 'score') {
-        text(this, 270, 124, '목표 점수', 15, '#aab3ff').setDepth(D);
+        text(this, 270, 124, '목표 점수', 15, '#aab3ff', { maxW: 200 }).setDepth(D);
         const bar = this.add.graphics().setDepth(D);
         const label = text(this, 270, 156, '', 20).setDepth(D + 1);
         this.goalViews.score = { bar, label };
@@ -544,7 +611,7 @@ export class GameScene extends Phaser.Scene {
         bar.fillStyle(0x0f2f78, 1).fillRoundedRect(150, 144, 240, 24, 12);
         const f = s / need;
         if (f > 0) bar.fillStyle(f >= 1 ? UI_COLORS.green : UI_COLORS.gold, 1).fillRoundedRect(150, 144, Math.max(24, 240 * f), 24, 12);
-        label.setText(`${s.toLocaleString()} / ${need.toLocaleString()}`);
+        label.setText(`${s.toLocaleString(LOCALE)} / ${need.toLocaleString(LOCALE)}`);
       }
     }
     this.animateScore(instant);
@@ -558,7 +625,7 @@ export class GameScene extends Phaser.Scene {
     const show = (v) => {
       this.shownScore = Math.round(v);
       if (this.level) {
-        this.scoreText.setText(`점수 ${this.shownScore.toLocaleString()}`);
+        this.scoreText.setText(`점수 ${this.shownScore.toLocaleString(LOCALE)}`);
         if (this.goalViews.score) {
           const need = this.pg.goals.score.need;
           const s = Math.min(need, this.shownScore);
@@ -567,10 +634,10 @@ export class GameScene extends Phaser.Scene {
           bar.fillStyle(0x0f2f78, 1).fillRoundedRect(150, 144, 240, 24, 12);
           const f = s / need;
           if (f > 0) bar.fillStyle(f >= 1 ? UI_COLORS.green : UI_COLORS.gold, 1).fillRoundedRect(150, 144, Math.max(24, 240 * f), 24, 12);
-          label.setText(`${s.toLocaleString()} / ${need.toLocaleString()}`);
+          label.setText(`${s.toLocaleString(LOCALE)} / ${need.toLocaleString(LOCALE)}`);
         }
       } else {
-        this.scoreText.setText(this.shownScore.toLocaleString());
+        this.scoreText.setText(this.shownScore.toLocaleString(LOCALE));
       }
     };
     if (instant || from === target) return show(target);
@@ -679,19 +746,21 @@ export class GameScene extends Phaser.Scene {
     const view = this.trayViews[slot];
     const piece = this.pg.tray[slot];
     if (!view || !piece) return;
+    this.guide?.hide();
+    this.bombTip?.destroy();
     Sound.unlock();
     Sound.pick();
     buzz(6);
     view.setDepth(10).setAlpha(1);
     const ghost = this.makePieceView(piece, 1).setDepth(4).setAlpha(0.32).setVisible(false);
-    this.drag = { slot, view, piece, ghost, r: -1, c: -1, ok: false };
+    this.drag = { slot, view, piece, ghost, r: -1, c: -1, ok: false, finger: p.id };
     this.tweens.add({ targets: view, scale: 1, duration: 110, ease: 'Quad.Out' });
     this.onDragMove(p);
   }
 
   onDragMove(p) {
     const d = this.drag;
-    if (!d) return;
+    if (!d || p.id !== d.finger) return; // 둘째 손가락은 무시
     const x = p.worldX - (d.piece.w * CELL) / 2;
     const y = p.worldY - LIFT - d.piece.h * CELL;
     d.view.setPosition(x, y);
@@ -736,9 +805,9 @@ export class GameScene extends Phaser.Scene {
     this.tinted = [];
   }
 
-  onDragEnd() {
+  onDragEnd(p) {
     const d = this.drag;
-    if (!d) return;
+    if (!d || (p && p.id !== d.finger)) return;
     this.drag = null;
     this.clearPreview();
     d.ghost.destroy();
@@ -750,6 +819,7 @@ export class GameScene extends Phaser.Scene {
       if (overBoard) Sound.invalid();
       const pos = this.trayPos(d.slot, d.piece);
       this.tweens.add({ targets: d.view, x: pos.x, y: pos.y, scale: this.trayScale(d.piece), duration: 180, ease: 'Quad.Out', onComplete: () => d.view.setDepth(5) });
+      this.guide?.later();
     }
   }
 
@@ -850,6 +920,7 @@ export class GameScene extends Phaser.Scene {
       if (res.bomb) {
         this.showTraySlot(res.slot, true);
         this.floatText(TRAY_X[res.slot], TRAY_Y - 70, '폭탄 블록!', 24, '#ffd23f');
+        this.showBombTip();
       }
       if (res.dealt) this.showTray(true);
       else this.markFit();
@@ -857,10 +928,26 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  // 폭탄 블록을 처음 몇 번 받을 때만: 어떻게 쓰는지 (data/guide.json bombTimes)
+  showBombTip() {
+    if ((Save.data.bombHint || 0) >= GUIDE.bombTimes || this.pg.status !== 'play') return;
+    Save.data.bombHint = (Save.data.bombHint || 0) + 1;
+    Save.write();
+    this.bombTip?.destroy();
+    const b = (this.bombTip = this.add.container(270, TRAY_Y - 97).setDepth(38));
+    b.add(card(this, 0, 0, 470, 76, 0x2f86ea, { border: 0xffc93c, radius: 24 }));
+    b.add(img(this, -196, 0, 'bomb', 52));
+    b.add(text(this, 28, 0, '폭탄은 꽉 찬 칸에도 놓을 수 있어요!\n둘레까지 9칸이 한꺼번에 터져요', 19, '#ffffff', { maxW: 370, maxH: 62 }));
+    b.setAlpha(0);
+    this.tweens.add({ targets: b, alpha: 1, duration: 200 });
+    this.tweens.add({ targets: b, alpha: 0, delay: 6000, duration: 300, onComplete: () => b.destroy() });
+  }
+
   afterMove(status, reason) {
     if (status === 'won') return this.onWin();
     if (status === 'lost') return this.time.delayedCall(350, () => this.onLose(reason));
     this.busy = false;
+    this.guide?.later(0.4);
   }
 
   flashLines(rows, cols) {
@@ -1006,7 +1093,7 @@ export class GameScene extends Phaser.Scene {
     const gem = img(this, x, y, 'gem', CELL * 0.8).setDepth(26);
     const tx = v ? v.icon.x : 270, ty = v ? v.icon.y : 100;
     const mx = (x + tx) / 2 + Phaser.Math.Between(-80, 80), my = Math.min(y, ty) - 120;
-    const base = gem.scaleX;
+    const base = gem.scaleX, epoch = this.epoch;
     let tick = 0;
     this.tweens.addCounter({
       from: 0, to: 1, duration: 520, ease: 'Sine.InOut',
@@ -1019,6 +1106,7 @@ export class GameScene extends Phaser.Scene {
       },
       onComplete: () => {
         gem.destroy();
+        if (epoch !== this.epoch) return;
         Sound.gem();
         this.shown.gem++;
         if (v) this.punch(v.icon, v.baseScale);
@@ -1055,7 +1143,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   floatText(x, y, str, size, color, big = false) {
-    const t = text(this, x, y, str, size, color, { stroke: '#123a8a', strokeThickness: big ? 9 : 7 }).setDepth(40);
+    const t = text(this, x, y, str, size, color, { stroke: '#123a8a', strokeThickness: big ? 9 : 7, maxW: Math.max(170, 2 * Math.min(x, 540 - x) - 12) }).setDepth(40);
     t.setScale(big ? 0.3 : 0.6);
     this.tweens.add({ targets: t, scale: 1, duration: big ? 260 : 160, ease: 'Back.Out' });
     this.tweens.add({ targets: t, y: y - (big ? 50 : 40), alpha: 0, delay: big ? 520 : 300, duration: 420, ease: 'Quad.In', onComplete: () => t.destroy() });
@@ -1071,6 +1159,7 @@ export class GameScene extends Phaser.Scene {
       // 처음 시작했는데 놓을 곳이 없으면 (드묾)
       this.pg.checkEnd();
       if (this.pg.status === 'lost') this.onLose(this.pg.reason);
+      else this.guide?.later(0.2);
     });
   }
 
@@ -1079,11 +1168,11 @@ export class GameScene extends Phaser.Scene {
     const lv = this.level;
     const c = this.add.container(270, BOARD_CY).setDepth(60);
     c.add(card(this, 0, 0, 420, 150, 0x2f86ea, { border: 0xffc93c, radius: 28 }));
-    c.add(text(this, 0, -40, lv.title || `레벨 ${lv.id}`, 34, '#ffe28a', { stroke: '#3b1f00', strokeThickness: 6 }));
+    c.add(text(this, 0, -40, lv.title || `레벨 ${lv.id}`, 34, '#ffe28a', { stroke: '#3b1f00', strokeThickness: 6, maxW: 380 }));
     const goals = Object.entries(lv.goals);
     let x = -((goals.length - 1) * 130) / 2;
     for (const [k, n] of goals) {
-      if (k === 'score') c.add(text(this, 0, 24, `점수 ${n.toLocaleString()}`, 30));
+      if (k === 'score') c.add(text(this, 0, 24, `점수 ${n.toLocaleString(LOCALE)}`, 30, '#ffffff', { maxW: 380 }));
       else {
         c.add(img(this, x - 26, 26, GOAL_TEX[k], 50));
         c.add(text(this, x + 14, 27, `×${n}`, 30, '#ffffff', { ox: 0 }));
@@ -1122,7 +1211,7 @@ export class GameScene extends Phaser.Scene {
     Music.stop(0.4);
     Sound.win();
     buzz(60);
-    const banner = text(this, 270, BOARD_CY, '레벨 클리어!', 58, '#ffe27a', { stroke: '#8a3a00', strokeThickness: 10 }).setDepth(50).setScale(0.2);
+    const banner = text(this, 270, BOARD_CY, '레벨 클리어!', 58, '#ffe27a', { stroke: '#8a3a00', strokeThickness: 10, maxW: 510 }).setDepth(50).setScale(0.2);
     gradText(banner, ['#ffffff', '#fff3a0', '#ffc93c', '#ff8a1a']);
     this.tweens.add({ targets: banner, scale: 1, duration: 420, ease: 'Back.Out' });
     this.fx.rays(270, BOARD_CY, 560);
@@ -1130,7 +1219,7 @@ export class GameScene extends Phaser.Scene {
     this.stars.explode(50, 270, BOARD_CY);
     this.fx.rainConfetti([90, 450, 270, 160, 380], BY + CELL * N + 40, 22);
     if (this.daily) {
-      banner.setText('오늘의 퍼즐 성공!');
+      fitText(banner.setText('오늘의 퍼즐 성공!'), 510);
       return this.time.delayedCall(1100, () => {
         banner.destroy();
         this.winDaily();
@@ -1160,7 +1249,7 @@ export class GameScene extends Phaser.Scene {
     const best = Save.data.levelBest[this.level.id] || 0;
     Save.data.levelBest[this.level.id] = Math.max(best, this.pg.score);
     E.addCoins(coins);
-    E.addWin();
+    if (firstClear) E.addWin(); // 연승은 처음 깨는 레벨만 센다 (쉬운 레벨을 되풀이해서 쌓지 못하게)
     // 상자 (5레벨마다, 20레벨마다 큰 상자). 처음 깼을 때만.
     const ch = E.ECO.chest;
     let chest = null;
@@ -1170,20 +1259,33 @@ export class GameScene extends Phaser.Scene {
       E.addCoins(c);
       chest = { big, rewards: { coins: c, boosters: E.randomBoosters(big ? ch.chapterBoosters : ch.boosters) } };
     }
+    // 이 레벨을 처음 깨서 새로 열린 것 (클래식·테마), 마지막 레벨이면 알려 주기
+    const news = [];
+    if (firstClear) {
+      if (this.level.id === E.ECO.classicUnlock) news.push('클래식이 열렸어요!');
+      for (const t of THEMES) if (t.unlock.level === this.level.id) news.push(`새 테마가 열렸어요: ${t.name}`);
+      if (this.level.id === LEVELS.length) news.push('모든 레벨을 깼어요! 새 레벨을 준비하고 있어요');
+    }
     const showResult = () => {
-      const pop = popup(this, 450, 500, 1000, { title: '레벨 클리어!', titleColor: 0x3fb05a });
+      const u = news.length * 26;
+      const pop = popup(this, 450, 500 + u * 2, 1000, { title: '레벨 클리어!', titleColor: 0x3fb05a });
       const P = pop.panel;
-      P.add(text(this, 0, -160, `레벨 ${this.level.id}`, 22, '#aab3ff'));
-      P.add(text(this, 0, -112, `점수 ${this.pg.score.toLocaleString()}`, 30));
-      P.add(card(this, 0, -36, 240, 80, 0x1b2150));
-      P.add(icon(this, -60, -38, 'coin', 60));
-      P.add(text(this, -20, -36, `+${coins}`, 40, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 6 }));
-      if (!firstClear) P.add(text(this, 0, 22, '이미 깬 레벨이라 코인은 처음에만 받아요', 16, '#c9d0ff', { weight: 'normal' }));
-      else if (left > 0) P.add(text(this, 0, 22, `남은 블록 ${left}개 보너스 포함`, 17, '#c9d0ff', { weight: 'normal' }));
-      if (E.streakOpen()) P.add(text(this, 0, 52, `${Save.data.winStreak}연승 중!  다음 판에 공짜 부스터`, 17, '#5df29a'));
+      P.add(text(this, 0, -160 - u, `레벨 ${this.level.id}`, 22, '#aab3ff'));
+      P.add(text(this, 0, -112 - u, `점수 ${this.pg.score.toLocaleString(LOCALE)}`, 30));
+      P.add(card(this, 0, -36 - u, 240, 80, 0x1b2150));
+      P.add(icon(this, -60, -38 - u, 'coin', 60));
+      P.add(text(this, -20, -36 - u, `+${coins}`, 40, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 6 }));
+      if (!firstClear) P.add(text(this, 0, 22 - u, '코인과 연승은 처음 깰 때만 쌓여요', 16, '#c9d0ff', { weight: 'normal', maxW: 400, maxH: 44 }));
+      else if (left > 0) P.add(text(this, 0, 22 - u, `남은 블록 ${left}개 보너스 포함`, 17, '#c9d0ff', { weight: 'normal', maxW: 400 }));
+      if (firstClear && E.streakOpen()) P.add(text(this, 0, 52 - u, `${Save.data.winStreak}연승 중!  다음 판에 공짜 부스터`, 17, '#5df29a', { maxW: 400, maxH: 40 }));
+      news.forEach((n, k) => {
+        const y = 96 - u + k * 52;
+        P.add(card(this, 0, y, 400, 46, 0x3a2a7a, { radius: 23 }));
+        P.add(text(this, 0, y, n, 19, '#ffe28a', { maxW: 370, maxH: 42 }));
+      });
       const next = LEVELS.find((l) => l.id === this.level.id + 1);
-      if (next) P.add(button(this, 0, 112, 300, 72, '다음 레벨', UI_COLORS.green, () => pop.close(() => this.openLevel(next)), { size: 30 }));
-      P.add(button(this, 0, next ? 192 : 150, 240, 56, '지도로', UI_COLORS.blue, () => this.goMap(), { size: 24 }));
+      if (next) P.add(button(this, 0, 112 + u, 300, 72, '다음 레벨', UI_COLORS.green, () => pop.close(() => this.openLevel(next)), { size: 30 }));
+      P.add(button(this, 0, (next ? 192 : 150) + u, 240, 56, '지도로', UI_COLORS.blue, () => this.goMap(), { size: 24 }));
     };
     this.time.delayedCall(900 + shownLeft * 120, () => {
       banner.destroy();
@@ -1216,8 +1318,8 @@ export class GameScene extends Phaser.Scene {
     const done = () => {
       const pop = popup(this, 430, 360, 1000, { title: '오늘의 퍼즐', titleColor: 0x3fb05a });
       const P = pop.panel;
-      P.add(text(this, 0, -80, `점수 ${this.pg.score.toLocaleString()}`, 32));
-      P.add(text(this, 0, -24, rewards ? '내일 새 퍼즐이 나와요!' : '오늘 보상은 이미 받았어요', 21, '#c9d0ff', { weight: 'normal' }));
+      P.add(text(this, 0, -80, `점수 ${this.pg.score.toLocaleString(LOCALE)}`, 32));
+      P.add(text(this, 0, -24, rewards ? '내일 새 퍼즐이 나와요!' : '오늘 보상은 이미 받았어요', 21, '#c9d0ff', { weight: 'normal', maxW: 390 }));
       P.add(button(this, 0, 70, 260, 70, '이벤트로', UI_COLORS.green, () => this.goMap(), { size: 28 }));
     };
     if (rewards) showReward(this, '오늘의 퍼즐 보상', rewards, done);
@@ -1228,7 +1330,7 @@ export class GameScene extends Phaser.Scene {
   openLevel(lv) {
     // 새로 열린 부스터가 있으면 선물 창부터
     showNewBoosters(this, E.grantUnlocks(), () =>
-      showLevelStart(this, lv, ({ pre, gift }) => this.scene.restart({ mode: 'level', levelId: lv.id, pre, gift }), {
+      showLevelStart(this, lv, ({ pre, gift, used }) => this.scene.restart({ mode: 'level', levelId: lv.id, pre, gift, used }), {
         onCancel: () => this.goMap(),
       }),
     );
@@ -1252,24 +1354,24 @@ export class GameScene extends Phaser.Scene {
     const pop = popup(this, 470, 600, 1000, { title: classic ? '게임 끝' : '아쉬워요!', titleColor: 0xff5a6a });
     const P = pop.panel;
     if (classic) {
-      P.add(text(this, 0, -200, this.pg.score.toLocaleString(), 56, '#ffe27a', { stroke: '#3b1f00', strokeThickness: 8 }));
-      P.add(text(this, 0, -146, this.pg.score >= Save.data.classicBest ? '최고 점수!' : `최고 ${Save.data.classicBest.toLocaleString()}`, 22, '#ffd76a'));
+      P.add(text(this, 0, -200, this.pg.score.toLocaleString(LOCALE), 56, '#ffe27a', { stroke: '#3b1f00', strokeThickness: 8 }));
+      P.add(text(this, 0, -146, this.pg.score >= Save.data.classicBest ? '최고 점수!' : `최고 ${Save.data.classicBest.toLocaleString(LOCALE)}`, 22, '#ffd76a', { maxW: 420 }));
     } else {
-      P.add(text(this, 0, -214, reason === 'moves' ? '블록을 다 썼어요' : reason === 'timer' ? '시한폭탄이 터졌어요' : '놓을 곳이 없어요', 30));
+      P.add(text(this, 0, -214, reason === 'moves' ? '블록을 다 썼어요' : reason === 'timer' ? '시한폭탄이 터졌어요' : '놓을 곳이 없어요', 30, '#ffffff', { maxW: 420 }));
       const left = Object.entries(this.pg.goals).filter(([k, v]) => (k === 'score' ? this.pg.score < v.need : v.got < v.need));
       P.add(card(this, 0, -146, 360, 80, 0x1b2150));
       let x = -((left.length - 1) * 140) / 2;
       for (const [k, v] of left) {
-        if (k === 'score') P.add(text(this, 0, -146, `점수 ${(v.need - this.pg.score).toLocaleString()} 남음`, 26, '#ffd76a'));
+        if (k === 'score') P.add(text(this, 0, -146, `점수 ${(v.need - this.pg.score).toLocaleString(LOCALE)} 남음`, 26, '#ffd76a', { maxW: 420 }));
         else {
           P.add(img(this, x - 34, -146, GOAL_TEX[k], 50));
-          P.add(text(this, x - 4, -145, `${v.need - v.got}개 남음`, 22, '#ffffff', { ox: 0 }));
+          P.add(text(this, x - 4, -145, `${v.need - v.got}개 남음`, 22, '#ffffff', { ox: 0, maxW: 86 }));
         }
         x += 140;
       }
     }
     const what = classic || reason === 'space' ? '판 일부를 비워 줘요' : reason === 'timer' ? `폭탄 숫자 +${E.ECO.continue.addMoves}` : `블록 +${E.ECO.continue.addMoves}개`;
-    P.add(text(this, 0, -76, `이어하면 ${what}`, 19, '#c9d0ff', { weight: 'normal' }));
+    P.add(text(this, 0, -76, `이어하면 ${what}`, 19, '#c9d0ff', { weight: 'normal', maxW: 420, maxH: 48 }));
     let y = -10;
     if (cost) {
       P.add(button(this, 0, y, 330, 78, String(cost), UI_COLORS.green, () => {
@@ -1280,7 +1382,7 @@ export class GameScene extends Phaser.Scene {
         this.coinContinues++;
         Sound.coin(2);
         pop.close(() => this.doContinue());
-      }, { icon: 'coin', size: 30, sub: `이어하기 · 가진 코인 ${E.coins().toLocaleString()}` }));
+      }, { icon: 'coin', size: 30, sub: `이어하기 · 가진 코인 ${E.coins().toLocaleString(LOCALE)}` }));
       y += 96;
     }
     if (!this.adUsed) {
@@ -1293,52 +1395,112 @@ export class GameScene extends Phaser.Scene {
       y += 88;
     }
     P.add(button(this, 0, Math.max(y, 170), 220, 58, '포기하기', 0x5a628a, () => pop.close(() => this.giveUp()), { size: 23 }));
+    if (this.streakAtRisk()) this.addStreakWarn(P, 246, 400, '포기하면 연승 선물이 사라져요');
   }
 
   // 포기: 레벨이면 하트 1개를 잃는다
   giveUp() {
     if (this.daily) {
       // 오늘의 퍼즐: 하트를 안 잃고 몇 번이든 다시
-      const pop = popup(this, 420, 330, 1000, { title: '오늘의 퍼즐', titleColor: 0x3f9cff });
-      pop.panel.add(text(this, 0, -60, '몇 번이든 다시 해도 돼요', 22));
-      pop.panel.add(button(this, 0, 30, 260, 64, '다시 하기', UI_COLORS.green, () => this.scene.restart({ mode: 'daily' }), { size: 26 }));
-      pop.panel.add(button(this, 0, 110, 200, 54, '이벤트로', UI_COLORS.blue, () => this.goMap(), { size: 22 }));
+      const hint = this.takeSameHint(), d = hint ? 40 : 0;
+      const pop = popup(this, 420, 330 + d * 2, 1000, { title: '오늘의 퍼즐', titleColor: 0x3f9cff });
+      pop.panel.add(text(this, 0, -60 - d, '몇 번이든 다시 해도 돼요', 22, '#ffffff', { maxW: 380 }));
+      if (hint) this.addSameHint(pop.panel, -19, 370);
+      pop.panel.add(button(this, 0, 30 + d, 260, 64, '다시 하기', UI_COLORS.green, () => this.scene.restart({ mode: 'daily' }), { size: 26 }));
+      pop.panel.add(button(this, 0, 110 + d, 260, 54, '이벤트로', UI_COLORS.blue, () => this.goMap(), { size: 22 }));
       return;
     }
     if (!this.level) {
       const pop = popup(this, 420, 330, 1000, { title: '게임 끝', titleColor: 0x3f9cff });
-      pop.panel.add(text(this, 0, -60, this.pg.score.toLocaleString(), 50, '#ffe27a'));
+      pop.panel.add(text(this, 0, -60, this.pg.score.toLocaleString(LOCALE), 50, '#ffe27a'));
       pop.panel.add(button(this, 0, 30, 260, 64, '다시 하기', UI_COLORS.green, () => this.scene.restart({ mode: 'classic' }), { size: 26 }));
       pop.panel.add(button(this, 0, 110, 200, 54, '지도로', UI_COLORS.blue, () => this.goMap(), { size: 22 }));
       return;
     }
-    const lost = E.loseHeart(this.freeLife);
-    const pop = popup(this, 430, 420, 1000, { title: '레벨 실패', titleColor: 0x3f9cff });
+    const lost = E.loseHeart(this.freeLife, this.firstTry());
+    const hint = this.takeSameHint(), d = hint ? 42 : 0;
+    const pop = popup(this, 430, 420 + d * 2, 1000, { title: '레벨 실패', titleColor: 0x3f9cff });
     const P = pop.panel;
-    const hi = icon(this, 0, -90, lost ? 'heart' : 'heartInf', 120);
+    const hi = icon(this, 0, -90 - d, lost ? 'heart' : 'heartInf', 120);
     P.add(hi);
-    if (lost) P.add(text(this, 0, -90, String(E.hearts().n), 44, '#ffffff', { stroke: '#8a1530', strokeThickness: 8 }));
-    P.add(text(this, 0, -10, lost ? '하트 1개를 잃었어요' : '무한 하트라 하트를 안 잃어요', 22, lost ? '#ff9aa6' : '#5df29a'));
+    if (lost) P.add(text(this, 0, -90 - d, String(E.hearts().n), 44, '#ffffff', { stroke: '#8a1530', strokeThickness: 8 }));
+    P.add(text(this, 0, -10 - d, lost ? '하트 1개를 잃었어요' : '무한 하트라 하트를 안 잃어요', 22, lost ? '#ff9aa6' : '#5df29a', { maxW: 390 }));
     this.tweens.add({ targets: hi, scale: hi.scaleX * 0.85, duration: 120, yoyo: true, repeat: 1 });
-    P.add(button(this, 0, 74, 280, 70, '다시 하기', UI_COLORS.green, () => {
+    if (hint) this.addSameHint(P, 29, 380);
+    P.add(button(this, 0, 74 + d, 280, 70, '다시 하기', UI_COLORS.green, () => {
       if (E.hearts().n <= 0) return showHearts(this);
       pop.close(() => this.openLevel(this.level));
     }, { size: 28 }));
-    P.add(button(this, 0, 156, 220, 56, '지도로', UI_COLORS.blue, () => this.goMap(), { size: 22 }));
+    P.add(button(this, 0, 156 + d, 220, 56, '지도로', UI_COLORS.blue, () => this.goMap(), { size: 22 }));
+  }
+
+  // 레벨과 오늘의 퍼즐은 블록 순서가 정해져 있다 → 처음 몇 번 졌을 때만 알려 준다 (data/guide.json sameBlocksTimes)
+  takeSameHint() {
+    if ((Save.data.sameHint || 0) >= GUIDE.sameBlocksTimes) return false;
+    Save.data.sameHint = (Save.data.sameHint || 0) + 1;
+    Save.write();
+    return true;
+  }
+
+  addSameHint(P, y, w) {
+    P.add(card(this, 0, y, w, 66, 0x1b2150));
+    P.add(text(this, 0, y, '다시 해도 같은 블록이 나와요!\n순서를 떠올리며 놓아 보세요', 20, '#ffe27a', { maxW: w - 28, maxH: 56 }));
+  }
+
+  // 클래식·오늘의 퍼즐: 하트는 안 잃지만 하던 판이 사라진다
+  askLeaveRun() {
+    const pop = popup(this, 430, 330, 1500, { title: '나갈까요?', titleColor: 0x3f9cff, onClose: () => {} });
+    const P = pop.panel;
+    P.add(text(this, 0, -74, `점수 ${this.pg.score.toLocaleString(LOCALE)}`, 32, '#ffe27a', { maxW: 380 }));
+    P.add(text(this, 0, -22, '지금 나가면 하던 판이 사라져요', 21, '#ffffff', { maxW: 390, maxH: 54 }));
+    P.add(button(this, 0, 48, 260, 66, '계속하기', UI_COLORS.green, () => pop.close(), { size: 26 }));
+    P.add(button(this, 0, 122, 200, 52, '나가기', 0x5a628a, () => this.goMap(), { size: 22 }));
+  }
+
+  // 아직 안 깬 레벨인가 (연승은 이런 판에서만 쌓이고 끊긴다)
+  firstTry() {
+    return this.mode === 'level' && Save.data.cleared < this.level.id;
+  }
+
+  // 지금 지면 잃을 연승 선물이 있나 (오늘의 퍼즐·클래식·다시 하는 레벨은 연승과 상관없음)
+  streakAtRisk() {
+    return this.firstTry() && Object.keys(E.streakGift()).length > 0;
+  }
+
+  // '연승 선물이 사라져요' + 잃게 될 선물 그림
+  addStreakWarn(P, y, w, msg) {
+    const gifts = Object.entries(E.streakGift());
+    const each = 58, gw = gifts.length * each;
+    P.add(card(this, 0, y, w, 62, 0x1b2150));
+    P.add(text(this, -gw / 2 + 2, y, msg, 20, '#ffe27a', { maxW: w - gw - 34, maxH: 56 }));
+    gifts.forEach(([id, n], k) => {
+      const x = w / 2 - 12 - gw + each * (k + 0.5);
+      P.add(icon(this, x, y - 2, id, 42));
+      if (n > 1) P.add(text(this, x + 15, y + 15, `x${n}`, 17));
+    });
   }
 
   // 판 중에 나가기: 하나라도 놓았으면 하트를 잃는다고 묻는다
   askQuit() {
-    if (!this.level || this.daily || this.pg.status !== 'play' || this.pg.placedCount === 0) return this.goMap();
+    if (this.pg.status !== 'play') return; // 이기거나 진 순간: 곧 결과 창이 뜬다 (여기서 나가면 깬 기록이 사라짐)
+    if (this.pg.placedCount === 0) {
+      // 하나도 안 놓았으면 하트도 안 잃고, 시작할 때 쓴 부스터도 돌려준다
+      if (!this.itemUsed) for (const id of this.preUsed) E.addBooster(id, 1);
+      this.preUsed = [];
+      return this.goMap();
+    }
     if (this.target) this.exitTarget();
-    const pop = popup(this, 430, 380, 1500, { title: '나갈까요?', titleColor: 0x3f9cff, onClose: () => {} });
+    if (!this.level || this.daily) return this.askLeaveRun();
+    const warn = this.streakAtRisk(), d = warn ? 34 : 0;
+    const pop = popup(this, 430, 410 + d * 2, 1500, { title: '나갈까요?', titleColor: 0x3f9cff, onClose: () => {} });
     const P = pop.panel;
     const free = this.freeLife || E.hearts().inf > 0;
-    P.add(icon(this, 0, -70, free ? 'heartInf' : 'heart', 100));
-    P.add(text(this, 0, 10, free ? '무한 하트라 하트는 안 잃어요' : '지금 나가면 하트 1개를 잃어요', 21, free ? '#5df29a' : '#ff9aa6'));
-    P.add(button(this, 0, 90, 260, 66, '계속하기', UI_COLORS.green, () => pop.close(), { size: 26 }));
-    P.add(button(this, 0, 166, 200, 52, '나가기', 0x5a628a, () => {
-      E.loseHeart(this.freeLife);
+    P.add(icon(this, 0, -70 - d, free ? 'heartInf' : 'heart', 100));
+    P.add(text(this, 0, 10 - d, free ? '무한 하트라 하트는 안 잃어요' : '지금 나가면 하트 1개를 잃어요', 21, free ? '#5df29a' : '#ff9aa6', { maxW: 390, maxH: 54 }));
+    if (warn) this.addStreakWarn(P, 40, 390, '연승 선물도 사라져요');
+    P.add(button(this, 0, 90 + d, 260, 66, '계속하기', UI_COLORS.green, () => pop.close(), { size: 26 }));
+    P.add(button(this, 0, 166 + d, 200, 52, '나가기', 0x5a628a, () => {
+      E.loseHeart(this.freeLife, this.firstTry());
       this.goMap();
     }, { size: 22 }));
   }

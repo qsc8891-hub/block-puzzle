@@ -1,4 +1,10 @@
 Copyright 2018 The Jua Project Authors
+Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+Copyright 2020 The Mochiypop Project Authors (https://github.com/fontdasu/Mochiypop)
+Copyright 2025 The Chiron GoRound TC Project Authors (https://github.com/chiron-fonts/chiron-go-round-tc)
+
+jua.woff2 = Jua, latin.woff2 = Fredoka, ja.woff2 = Mochiy Pop One, zh-Hant.woff2 = Chiron GoRound TC
+(latin, ja and zh-Hant are subsets: only the letters used in this game)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

@@ -10,7 +10,11 @@ function defaults() {
     sound: true,
     music: true,
     vibrate: true,
+    lang: '', // 고른 말 (비어 있으면 폰 언어를 따름, i18n/lang.js)
+    notify: null, // 폰 알림: null = 아직 안 물어봄, true/false
     levelBest: {},
+    bombHint: 0, // 폭탄 블록 쓰는 법을 보여 준 횟수
+    sameHint: 0, // '다시 해도 같은 블록이 나와요'를 보여 준 횟수
     coins: eco.startCoins,
     hearts: eco.hearts.max,
     heartAt: 0, // 하트가 줄어든 뒤 다음 하트를 세기 시작한 시각
@@ -18,9 +22,8 @@ function defaults() {
     granted: {}, // 처음 열릴 때 선물을 이미 받은 부스터
     winStreak: 0,
     adDay: '',
-    adCounts: {}, // 오늘 본 광고 수 { shop, heart, double }
+    adCounts: {}, // 오늘 본 광고 수 { shop, heart, double, item_hammer … }
     infiniteUntil: 0, // 무한 하트가 끝나는 시각
-    starterBought: false, // 시작 묶음을 샀음 (한 번만 팖)
     theme: 'sky',
     themesOwned: [], // 코인으로 산 테마
     dailyDone: '', // 오늘의 퍼즐을 깬 날 (YYYY-MM-DD)
@@ -38,6 +41,8 @@ function load() {
     delete raw.run; // 잠깐 있었던 '하던 판 저장'의 흔적
     delete raw.noAds; // 없앤 상품 '광고 없애기'
     delete raw.adCount;
+    delete raw.starterBought; // 유료 결제를 뺐음 (2026-12-30)
+    delete raw.paid;
     return { ...defaults(), ...raw };
   } catch {
     return defaults();
@@ -57,7 +62,8 @@ export const Save = {
     }
   },
   reset() {
-    this.data = defaults();
+    const { lang } = this.data; // 고른 말은 그대로 둔다
+    this.data = { ...defaults(), lang };
     this.write();
   },
 };

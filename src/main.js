@@ -1,5 +1,11 @@
 import Phaser from 'phaser';
 import { W, H, ZOOM, EXTRA, measure } from './view.js';
+import { LANG, installI18n, tr } from './i18n/index.js';
+
+// 다른 나라 말: 화면에 글을 쓰는 순간 사전대로 바꾼다
+installI18n(Phaser);
+document.documentElement.lang = LANG;
+document.title = tr(document.title);
 
 // 실제로 보이는 화면 높이를 재서 게임 틀에 맞춘다 (주소창이 생기고 없어질 때마다 다시)
 let game = null;
@@ -27,7 +33,14 @@ const { MapScene } = await import('./scenes/MapScene.js');
 const { GameScene } = await import('./scenes/GameScene.js');
 
 // 글꼴을 먼저 읽어 둔다 (안 그러면 처음 글자가 기본 글꼴로 그려짐). 3초 넘으면 그냥 시작.
-await Promise.race([document.fonts.load('32px Jua'), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
+const fonts = [document.fonts.load('32px Jua')];
+if (LANG !== 'ko') {
+  // 그 말 글꼴 (public/fonts/<파일>.woff2, scripts/i18n/fonts.py로 만듦)
+  const f = new FontFace('PuzzleIntl', `url(./fonts/${{ ja: 'ja', 'zh-Hant': 'zh-Hant' }[LANG] || 'latin'}.woff2) format('woff2')`);
+  document.fonts.add(f);
+  fonts.push(f.load());
+}
+await Promise.race([Promise.all(fonts), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
 
 // 화면 순서: 지도(홈) → 게임 판
 game = new Phaser.Game({

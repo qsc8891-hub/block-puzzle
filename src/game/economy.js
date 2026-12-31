@@ -46,7 +46,7 @@ function countHearts(d, max, now) {
     d.hearts = max;
     return { n: max, max, msToNext: 0 };
   }
-  if (!d.heartAt) d.heartAt = now;
+  if (!d.heartAt || d.heartAt > now) d.heartAt = now; // 폰 시계를 뒤로 돌렸으면 지금부터 다시 센다
   const gained = Math.floor((now - d.heartAt) / REGEN);
   if (gained > 0) {
     d.hearts = Math.min(max, d.hearts + gained);
@@ -58,19 +58,18 @@ function countHearts(d, max, now) {
 }
 
 // 졌을 때. free = 판을 시작할 때 무한 하트였음 → 안 줄어듦. 줄었으면 true.
-export function loseHeart(free = false) {
+// streak = 연승도 끊기나 (이미 깬 레벨을 다시 하는 판은 연승과 상관없음 → false)
+export function loseHeart(free = false, streak = true) {
   const h = hearts();
   const d = S();
-  if (free || h.inf > 0) {
-    d.winStreak = 0;
-    Save.write();
-    return false;
+  if (streak) d.winStreak = 0;
+  const lose = !free && !(h.inf > 0);
+  if (lose) {
+    if (h.n >= h.max) d.heartAt = Date.now();
+    d.hearts = Math.max(0, h.n - 1);
   }
-  if (h.n >= h.max) d.heartAt = Date.now();
-  d.hearts = Math.max(0, h.n - 1);
-  d.winStreak = 0;
   Save.write();
-  return true;
+  return lose;
 }
 
 export function addHearts(n) {
@@ -192,11 +191,11 @@ export function addWin() {
 }
 
 // ---------- 광고 (하루 횟수) ----------
-// kind: 'shop' = 상점 코인·부스터, 'heart' = 하트 받기, 'double' = 상자 두 배
+// kind: 'shop' = 상점 코인, 'heart' = 하트 받기, 'double' = 상자 두 배, 'item_hammer'처럼 item_ + 부스터 = 그 부스터 받기
 
 // 폰 시간 기준 날짜 (예전엔 세계 표준 시간이라 한국에선 아침 9시에 바뀌었음)
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const adLimit = (kind) => (kind === 'shop' ? eco.ads.perDay : eco.ads[kind].perDay);
+const adLimit = (kind) => (kind === 'shop' ? eco.ads.perDay : kind.startsWith('item_') ? eco.ads.item.perDay : eco.ads[kind].perDay);
 
 export function adsLeft(kind = 'shop') {
   const d = S();
@@ -213,56 +212,4 @@ export function useAd(kind = 'shop') {
   S().adCounts[kind] = (S().adCounts[kind] || 0) + 1;
   Save.write();
   return true;
-}
-
-// ---------- 결제 (구글 플레이) ----------
-// 상품: 시작 묶음(한 번만) · 묶음 상품 · 코인 묶음. 모두 data/economy.json shop.
-export const PRODUCTS = [eco.shop.starter, ...eco.shop.bundles, ...eco.shop.coinPacks];
-export const productOf = (id) => PRODUCTS.find((p) => p.id === id);
-
-// 상품 안에 든 것 (보상 창 모양)
-export function contentsOf(id) {
-  const p = productOf(id) || {};
-  const out = {};
-  if (p.coins) out.coins = p.coins;
-  if (p.boosters) out.boosters = { ...p.boosters };
-  if (p.infiniteMin) out.infinite = p.infiniteMin;
-  return out;
-}
-
-export function starterBought() {
-  return !!S().starterBought;
-}
-
-// 상품 안에 든 것을 준다 → 보상 창에 그대로 넘기는 { coins, boosters, infinite(분) }
-export function giveBundle(p) {
-  const got = {};
-  if (p.coins) {
-    S().coins = coins() + p.coins;
-    got.coins = p.coins;
-  }
-  if (p.boosters) {
-    for (const [id, n] of Object.entries(p.boosters)) S().boosters[id] = count(id) + n;
-    got.boosters = { ...p.boosters };
-  }
-  if (p.infiniteMin) {
-    addInfinite(p.infiniteMin);
-    got.infinite = p.infiniteMin;
-  }
-  return got;
-}
-
-// 산 상품을 준다. 같은 영수증(token)은 한 번만 (앱이 결제 중에 꺼졌다 켜져서 다시 물어봐도 두 번 안 줌).
-// 돌려주는 값: 받은 것 { coins, boosters, infinite }, 이미 준 것이면 null
-export function grantPurchase(id, token) {
-  const d = S();
-  d.paid ||= [];
-  if (token && d.paid.includes(token)) return null;
-  const p = productOf(id);
-  if (!p) return null;
-  const got = giveBundle(p);
-  if (p === eco.shop.starter) d.starterBought = true;
-  if (token) d.paid = [...d.paid, token].slice(-50);
-  Save.write();
-  return got;
 }

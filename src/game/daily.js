@@ -36,8 +36,11 @@ export function finishPuzzle() {
   if (puzzleDone()) return null;
   Save.data.dailyDone = todayKey();
   const r = E.ECO.daily;
-  E.addCoins(r.coins);
-  const rewards = { coins: r.coins, boosters: E.randomBoosters(r.boosters) };
+  const boosters = E.randomBoosters(r.boosters);
+  // 아직 열린 부스터가 없으면 부스터 대신 코인
+  const coins = r.coins + (Object.keys(boosters).length ? 0 : r.boosters * E.ECO.boosterAsCoins);
+  E.addCoins(coins);
+  const rewards = { coins, boosters };
   Save.write();
   return rewards;
 }
@@ -56,7 +59,7 @@ export function claimAttend() {
   let coins = r.coins || 0;
   const boosters = r.boosters ? E.randomBoosters(r.boosters) : {};
   // 아직 열린 부스터가 없으면 부스터 대신 코인
-  if (r.boosters && !Object.keys(boosters).length) coins += r.boosters * 50;
+  if (r.boosters && !Object.keys(boosters).length) coins += r.boosters * E.ECO.boosterAsCoins;
   if (coins) E.addCoins(coins);
   Save.data.attendCount = (Save.data.attendCount || 0) + 1;
   Save.data.attendLast = todayKey();

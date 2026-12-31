@@ -229,6 +229,9 @@ export class PuzzleGame {
     this.timer = b.timer;
     // 덩굴이 어디로 번질지 (블록 순서와 따로 굴려서, 덩굴이 있어도 블록 순서는 같게)
     this.vrng = new Rng(((level ? level.seed : seed) * 7 + 3) >>> 0);
+    // 부스터(로켓·작은 조각·바꾸기)가 뽑는 것도 따로 굴린다: 부스터를 쓰든 안 쓰든 뒤에 나올 블록 순서는 같게
+    this.irng = new Rng(((level ? level.seed : seed) * 11 + 5) >>> 0);
+    this.smallQueue = []; // 작은 조각 부스터: 앞으로 나올 블록 몇 개를 이 모양으로 바꿔 낸다
     this.rocket = new Uint8Array(64);
     this.undoState = null;
     this.movesLeft = level ? level.moves : Infinity;
@@ -254,14 +257,20 @@ export class PuzzleGame {
     return this.P.pools[this.score < 1500 ? 'easy' : this.score < 5000 ? 'normal' : 'hard'];
   }
 
+  // 다음 블록 하나. 작은 조각 부스터가 있으면 원래 나올 블록을 뽑은 뒤 모양만 바꾼다 (순서가 안 밀리게)
   drawPiece() {
+    const p = this.rollPiece(this.rng, this.firstQueue);
+    return this.smallQueue.length ? { ...this.P.shapes[this.smallQueue.shift()], color: p.color } : p;
+  }
+
+  rollPiece(rng, queue = []) {
     let shape;
-    if (this.firstQueue.length) shape = this.P.shapes[this.firstQueue.shift()];
+    if (queue.length) shape = this.P.shapes[queue.shift()];
     if (!shape) {
       const pool = this.pool;
       let total = 0;
       for (const [, w] of pool) total += w;
-      let x = this.rng.next() * total;
+      let x = rng.next() * total;
       for (const [id, w] of pool) {
         x -= w;
         if (x < 0) {
@@ -271,7 +280,7 @@ export class PuzzleGame {
       }
       shape ||= this.P.shapes[pool[0][0]];
     }
-    return { ...shape, color: 1 + this.rng.int(COLORS) };
+    return { ...shape, color: 1 + rng.int(COLORS) };
   }
 
   // 3칸이 다 비면 새 블록 3개 (레벨은 남은 블록 수만큼만)
@@ -490,16 +499,18 @@ export class PuzzleGame {
       movesLeft: this.movesLeft, goals: JSON.parse(JSON.stringify(this.goals)),
       score: this.score, streak: this.streak, miss: this.miss, placedCount: this.placedCount,
       tray: [...this.tray], rngS: this.rng.s, firstQueue: [...this.firstQueue],
+      irngS: this.irng.s, smallQueue: [...this.smallQueue],
     };
   }
 
   applySnap(s) {
     Object.assign(this, {
       kind: s.kind, color: s.color, gem: s.gem, rocket: s.rocket, hp: s.hp, timer: s.timer, movesLeft: s.movesLeft, goals: s.goals,
-      score: s.score, streak: s.streak, miss: s.miss, placedCount: s.placedCount, tray: s.tray, firstQueue: s.firstQueue,
+      score: s.score, streak: s.streak, miss: s.miss, placedCount: s.placedCount, tray: s.tray, firstQueue: s.firstQueue, smallQueue: s.smallQueue,
     });
     this.rng.s = s.rngS;
     this.vrng.s = s.vrngS;
+    this.irng.s = s.irngS;
   }
 
   // 되돌리기: 마지막으로 놓기 전으로. 할 수 없으면 false.
@@ -551,7 +562,7 @@ export class PuzzleGame {
     if (!slots.length) return false;
     let best = null;
     for (let t = 0; t < 20; t++) {
-      const set = slots.map(() => this.drawPiece());
+      const set = slots.map(() => this.rollPiece(this.irng));
       const fit = set.filter((p) => fitsAnywhere(this.kind, p)).length;
       if (!best || fit > best.fit) best = { set, fit };
       if (fit === set.length) break;
@@ -568,11 +579,9 @@ export class PuzzleGame {
     const rockets = [];
     if (pre.plus3) this.movesLeft += 3;
     if (pre.small && smallIds.length) {
-      const q = [];
-      for (let k = 0; k < smallCount; k++) q.push(smallIds[this.rng.int(smallIds.length)]);
-      // 지금 손에 든 3개도 작은 조각으로 다시 뽑는다
-      this.firstQueue = q;
-      this.tray = this.tray.map((p) => (p ? this.drawPiece() : p));
+      for (let k = 0; k < smallCount; k++) this.smallQueue.push(smallIds[this.irng.int(smallIds.length)]);
+      // 지금 손에 든 3개도 작은 조각으로 바꾼다
+      this.tray = this.tray.map((p) => (p ? { ...this.P.shapes[this.smallQueue.shift()], color: p.color } : p));
     }
     for (let n = 0; n < (pre.rocket || 0); n++) {
       // 가장 많이 찬 줄의 빈칸에 로켓 블록을 놓는다 (줄이 꽉 차지 않게: 빈칸이 2개 이상인 줄)
@@ -586,9 +595,9 @@ export class PuzzleGame {
         if (!best || score > best.score) best = { score, empty };
       }
       if (!best) break;
-      const i = best.empty[this.rng.int(best.empty.length)];
+      const i = best.empty[this.irng.int(best.empty.length)];
       this.kind[i] = BLOCK;
-      this.color[i] = 1 + this.rng.int(COLORS);
+      this.color[i] = 1 + this.irng.int(COLORS);
       this.rocket[i] = 1;
       rockets.push(i);
     }
@@ -605,6 +614,24 @@ export class PuzzleGame {
     this.status = 'play';
     this.reason = null;
     if (!this.classic && reason === 'moves') this.movesLeft += addMoves;
+    const sum = { cleared: [], cracked: [], unlocked: [], gems: 0, woods: 0, got: {} };
+    this.clearBox(sum);
+    // 시한폭탄으로 졌으면 남은 폭탄 숫자를 늘려 준다
+    if (reason === 'timer') for (let i = 0; i < 64; i++) if (this.kind[i] === TIMER) this.timer[i] = Math.max(this.timer[i], 0) + addMoves;
+    let dealt = false;
+    const fits = () => this.tray.some((p) => p && fitsAnywhere(this.kind, p));
+    if (!fits()) {
+      this.tray = [null, null, null];
+      dealt = this.deal();
+    }
+    // 새 블록도 놓을 곳이 없으면 한 군데씩 더 비운다 (이어하자마자 또 지지 않게)
+    for (let t = 0; t < 3 && !fits(); t++) this.clearBox(sum);
+    this.checkEnd();
+    return { ...sum, dealt, status: this.status, reason: this.reason };
+  }
+
+  // 가장 꽉 찬 3x3을 비우고, 비운 것을 sum에 더한다
+  clearBox(sum) {
     let best = -1, br = 0, bc = 0;
     for (let r = 0; r <= N - 3; r++)
       for (let c = 0; c <= N - 3; c++) {
@@ -619,21 +646,14 @@ export class PuzzleGame {
     for (let i = 0; i < 64; i++) if (mark[i]) info.push(this.cellInfo(i));
     const m = applyMark(this.kind, this.gem, this.hp, mark);
     this.hp = m.hp;
-    const cleared = info.filter((x) => m.cleared.includes(x.i));
+    sum.cleared.push(...info.filter((x) => m.cleared.includes(x.i)));
+    sum.cracked.push(...m.cracked);
     this.wipe(m.cleared);
     this.addCollected(m.gems, m.got);
-    const unlocked = this.openLocks(m.keys);
-    const { gems, woods } = m;
-    // 시한폭탄으로 졌으면 남은 폭탄 숫자를 늘려 준다
-    if (reason === 'timer') for (let i = 0; i < 64; i++) if (this.kind[i] === TIMER) this.timer[i] = Math.max(this.timer[i], 0) + addMoves;
-    let dealt = false;
-    const left = this.tray.filter(Boolean);
-    if (!left.length || !left.some((p) => fitsAnywhere(this.kind, p))) {
-      this.tray = [null, null, null];
-      dealt = this.deal();
-    }
-    this.checkEnd();
-    return { cleared, cracked: m.cracked, gems, woods, got: m.got, unlocked, dealt, status: this.status, reason: this.reason };
+    sum.unlocked.push(...this.openLocks(m.keys));
+    sum.gems += m.gems;
+    sum.woods += m.woods;
+    for (const [k, n] of Object.entries(m.got)) sum.got[k] = (sum.got[k] || 0) + n;
   }
 
   emptyCells() {

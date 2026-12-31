@@ -42,7 +42,9 @@ LIST.forEach(([goal, g, needs = 0, timer], k) => {
     console.log(`오늘의 퍼즐 ${k + 1}: 맞는 판을 못 찾음`);
     return;
   }
-  if (needs) lv.needs = needs;
+  // 나무 상자는 레벨 11에서 배운다
+  const from = needs || (/[wv]/.test((lv.board || []).join('')) ? 11 : 0);
+  if (from) lv.needs = from;
   out.push(lv);
   console.log(`오늘의 퍼즐 ${String(k + 1).padStart(2)}  블록 ${lv.moves}개  목표 ${JSON.stringify(lv.goals)}  ${needs ? needs + '레벨부터  ' : ''}성공률 ${lv._rate}%`);
 });

@@ -4,11 +4,13 @@ import Phaser from 'phaser';
 import { ZOOM } from '../view.js';
 import { Sound, buzz } from '../game/sound.js';
 import { makeIcons, makeBoardArt } from './icons.js';
-import { canvasTex, lit, dim, rgba, circle, ellipse, rrect, lin, rad, fill, stroke, clipped, rand } from './paint.js';
+import { LANG, isKo, tr } from '../i18n/index.js';
+import { canvasTex, lit, dim, rgba, circle, ellipse, rrect, lin, rad, fill, stroke, clipped } from './paint.js';
 
 // 게임 글꼴 Jua (index.html에서 읽음). 굵기가 하나뿐이라 가짜 굵게(bold)는 쓰지 않는다.
 export const TEXT_SCALE = 1.08; // Jua는 같은 크기에서 조금 작아 보여서 살짝 키움
-export const FONT = '"Jua", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+// 다른 말은 Jua에 글자가 없어서(일본어·한자·é ü ñ) 비슷하게 둥근 글꼴로 (index.html PuzzleIntl = 그 말 글꼴)
+export const FONT = (LANG === 'ko' ? '' : '"PuzzleIntl", ') + '"Jua", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
 export const INK = '#1a4596'; // 글자 테두리 기본색 (진한 파랑)
 
 // 블록 7색 (1~7) — 숫자 색 (효과 색칠용). 그림 색은 icons.js BLOCK_HEX
@@ -92,6 +94,7 @@ function isLight(hex) {
 }
 
 // 글자. 밝은 글자에 테두리를 따로 안 주면 진한 파랑 테두리를 자동으로 (밝은 바탕에서도 잘 읽히게)
+// opts.maxW·maxH: 다른 말이 길면 이 칸에 맞춘다 (한국어 화면은 그대로)
 export function text(scene, x, y, str, size = 24, color = '#ffffff', opts = {}) {
   color = PALE[color] || color;
   const auto = !opts.stroke && !opts.noStroke && /^#[0-9a-f]{6}$/i.test(color) && isLight(color);
@@ -108,8 +111,66 @@ export function text(scene, x, y, str, size = 24, color = '#ffffff', opts = {}) 
     wordWrap: opts.wrap ? { width: opts.wrap, useAdvancedWrap: true } : undefined,
   });
   t.setOrigin(opts.ox ?? 0.5, opts.oy ?? 0.5);
+  if (opts.maxW) fitText(t, opts.maxW, opts.maxH);
   return t;
 }
+
+// 다른 말 글을 칸에 맞춘다: 조금 길면 살짝 작게, 많이 길면 두 줄로(maxH가 있을 때) 그래도 길면 더 작게
+export function fitText(t, maxW, maxH = 0) {
+  if (isKo) return t;
+  const size0 = (t.fullSize = parseFloat(t.style.fontSize)), st0 = t.style.strokeThickness;
+  const set = (k) => {
+    t.setFontSize(Math.max(8, Math.floor(size0 * k * 10) / 10) + 'px');
+    if (st0) t.setStroke(t.style.stroke, Math.max(2, st0 * k));
+  };
+  const over = () => t.width > maxW || (maxH && t.height > maxH);
+  if (!over()) return t;
+  const one = Math.min(maxW / t.width, maxH ? maxH / t.height : 1);
+  if (one >= 0.8 || !maxH || t.style.wordWrapWidth) {
+    let k = one;
+    set(k);
+    for (let i = 0; i < 6 && over(); i++) set((k *= 0.94));
+    return t;
+  }
+  // 두 줄로 나눠 보기: 한 줄로 줄이는 것보다 글씨가 클 때만
+  const src = t.text;
+  let best = null;
+  const cuts = [...src].map((ch, i) => (ch === ' ' ? [i, i + 1] : (LANG === 'ja' || LANG === 'zh-Hant') && i > 1 && i < src.length - 1 ? [i, i] : null)).filter(Boolean);
+  if (!src.includes('\n'))
+    for (const [a, b] of cuts) {
+      // 띄어쓰기가 없는 말은 낱말 가운데보다 부호 뒤에서 나누는 쪽을 고른다. 부호로 시작하는 줄은 안 만든다
+      if (/[、。，！？：」）・ー]/.test(src[b])) continue;
+      // 가타카나 낱말(コイン)이나 숫자(100) 가운데서는 안 나눈다
+      if (a === b && (/[ァ-ヺー]{2}/.test(src.slice(a - 1, a + 1)) || /[\d,.+×]{2}/.test(src.slice(a - 1, a + 1)))) continue;
+      const w = Math.max(textW(src.slice(0, a), 100), textW(src.slice(b), 100)) * (/[、。，！？：・]/.test(src[a - 1]) ? 0.65 : 1);
+      if (!best || w < best.w) best = { w, s: src.slice(0, a) + '\n' + src.slice(b) };
+    }
+  if (best) {
+    t.setText(best.s);
+    const two = Math.min(1, maxW / t.width, maxH / t.height);
+    if (two > one) {
+      let k = two;
+      set(k);
+      for (let i = 0; i < 6 && over(); i++) set((k *= 0.94));
+      return t;
+    }
+    t.setText(src);
+  }
+  let k = one;
+  set(k);
+  for (let i = 0; i < 6 && over(); i++) set((k *= 0.94));
+  return t;
+}
+
+// 글자 폭 재기 (번역된 글로)
+let ruler = null;
+export function textW(str, size) {
+  ruler ||= document.createElement('canvas').getContext('2d');
+  ruler.font = `${Math.round(size * TEXT_SCALE)}px ${FONT}`;
+  return Math.max(...tr(str).split('\n').map((l) => ruler.measureText(l).width));
+}
+// 글 길이에 맞춘 칸 폭: 한국어는 예전 셈(글자 수 × per) 그대로, 다른 말은 실제 폭
+export const boxW = (str, size, per, pad) => (isKo ? str.length * per : textW(str, size)) + pad;
 
 // 캔버스로 칠한 그림을 (x, y) 가운데에 놓는다 (pad: 그림자·테두리가 삐져나갈 여백)
 function paintedAt(scene, key, x, y, w, h, pad, fn, extraH = 0) {
@@ -157,8 +218,25 @@ function buttonTex(scene, w, h, r, col, lip) {
     fill(ctx, lin(ctx, 0, 0, 0, h, [lit(col, 0.32), col, dim(col, 0.06)]));
     rrect(ctx, 1.8, 1.8, w - 3.6, h - 3.6, r - 1.8);
     stroke(ctx, rgba(lit(col, 0.65), 0.75), 2.2);
-    rrect(ctx, 6, 4, w - 12, h * 0.44, Math.max(2, r * 0.8));
-    fill(ctx, lin(ctx, 0, 4, 0, 4 + h * 0.44, ['rgba(255,255,255,0.6)', 'rgba(255,255,255,0.06)']));
+    clipped(ctx, () => rrect(ctx, 3, 3, w - 6, h - 6, Math.max(1, r - 3)), () => {
+      ellipse(ctx, w / 2, h, w * 0.46, h * 0.42);
+      ctx.save();
+      ctx.translate(w / 2, h);
+      ctx.scale(1, (h * 0.5) / (w * 0.5));
+      circle(ctx, 0, 0, w * 0.5);
+      fill(ctx, rad(ctx, 0, 0, 0, w * 0.5, [rgba(lit(col, 0.55), 0.7), rgba(lit(col, 0.4), 0)]));
+      ctx.restore();
+    });
+    // 위쪽 유리빛: 아래가 살짝 둥글게
+    const gr = Math.max(2, r * 0.75), gh = h * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(6 + gr, 4);
+    ctx.lineTo(w - 6 - gr, 4);
+    ctx.quadraticCurveTo(w - 6, 4, w - 6, 4 + gr * 0.9);
+    ctx.quadraticCurveTo(w / 2, gh + h * 0.12, 6, 4 + gr * 0.9);
+    ctx.quadraticCurveTo(6, 4, 6 + gr, 4);
+    ctx.closePath();
+    fill(ctx, lin(ctx, 0, 4, 0, 4 + h * 0.48, ['rgba(255,255,255,0.62)', 'rgba(255,255,255,0.1)']));
     const sw = Math.min(26, w * 0.16);
     rrect(ctx, 12, 7, sw, 6, 3);
     fill(ctx, 'rgba(255,255,255,0.85)');
@@ -183,7 +261,8 @@ export function button(scene, x, y, w, h, label, color, onClick, opts = {}) {
   const size = opts.size || 26;
   const items = [g];
   const ty = opts.sub ? -h * 0.14 : -2;
-  const t = text(scene, 0, ty, label, size, '#ffffff', { stroke: strokeCol, strokeThickness: Math.max(4, Math.round(size * 0.22)) });
+  const room = w - (w < 130 ? 12 : Math.max(20, h * 0.35));
+  const t = text(scene, 0, ty, label, size, '#ffffff', { stroke: strokeCol, strokeThickness: Math.max(4, Math.round(size * 0.22)), maxW: opts.icon ? room - (opts.iconSize || h * 0.55) - 8 : room, maxH: opts.sub ? h * 0.62 : h * 0.86 });
   if (opts.icon) {
     // 아이콘 + 글자를 한 덩어리로 가운데 맞춤 (글자 폭은 실제로 재서)
     const isz = opts.iconSize || (opts.sub ? h * 0.5 : h * 0.62);
@@ -197,7 +276,7 @@ export function button(scene, x, y, w, h, label, color, onClick, opts = {}) {
   }
   items.push(t);
   if (opts.sub) {
-    c.sub = text(scene, 0, h * 0.24, opts.sub, Math.round(size * 0.6), '#ffffff', { stroke: strokeCol, strokeThickness: 3 });
+    c.sub = text(scene, 0, h * 0.24, opts.sub, Math.round(size * 0.6), '#ffffff', { stroke: strokeCol, strokeThickness: 3, maxW: room });
     items.push(c.sub);
   }
   const zone = scene.add.zone(0, lip / 2, w, h + lip).setInteractive({ useHandCursor: true });
@@ -310,14 +389,25 @@ export function card(scene, x, y, w, h, color = 0x232a66, opts = {}) {
   const border = opts.border != null ? hexOf(opts.border) : null;
   return paintedAt(scene, `card_${w}_${h}_${r}_${base || 'glass'}_${border || ''}`, x, y, w, h, 6, (ctx) => {
     if (glass) {
-      rrect(ctx, -1.5, -0.5, w + 3, h + 3, r + 1.5);
-      fill(ctx, 'rgba(14,50,140,0.45)');
+      // 파인 유리 칸: 맑고 진한 파랑 (회색으로 뿌옇게 보이지 않게 비치지 않는 색)
+      rrect(ctx, -2, -2, w + 4, h + 5, r + 2);
+      fill(ctx, 'rgba(12,54,150,0.55)');
       rrect(ctx, 0, 0, w, h, r);
-      fill(ctx, lin(ctx, 0, 0, 0, h, ['rgba(255,255,255,0.34)', 'rgba(255,255,255,0.17)', 'rgba(255,255,255,0.24)']));
-      rrect(ctx, 1, 1, w - 2, h - 2, r - 1);
-      stroke(ctx, 'rgba(255,255,255,0.65)', 2);
-      rrect(ctx, 5, 4, w - 10, Math.min(h * 0.4, 30), r * 0.7);
-      fill(ctx, 'rgba(255,255,255,0.14)');
+      fill(ctx, lin(ctx, 0, 0, 0, h, ['#4aa4f8', '#2f80ea', '#2569d4']));
+      const body = () => rrect(ctx, 0, 0, w, h, r);
+      clipped(ctx, body, () => {
+        const gh = Math.min(h * 0.45, 46);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(w, 0);
+        ctx.lineTo(w, gh * 0.7);
+        ctx.quadraticCurveTo(w / 2, gh * 1.25, 0, gh * 0.7);
+        fill(ctx, lin(ctx, 0, 0, 0, gh, ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0.05)']));
+        ellipse(ctx, w / 2, h, w * 0.5, Math.min(h * 0.4, 60));
+        fill(ctx, rad(ctx, w / 2, h, 0, w * 0.5, ['rgba(110,210,255,0.4)', 'rgba(110,210,255,0)']));
+      });
+      rrect(ctx, 1.2, 1.2, w - 2.4, h - 2.4, r - 1.2);
+      stroke(ctx, lin(ctx, 0, 0, 0, h, ['#d4f2ff', '#8accff', '#6ab4fa']), 2.4);
     } else {
       rrect(ctx, -2, 0, w + 4, h + 5, r + 2);
       fill(ctx, 'rgba(10,30,90,0.3)');
@@ -380,7 +470,7 @@ export function ribbon(scene, x, y, w, label, color = 0xff5a6a, size = 30) {
     stroke(ctx, rgba(lit(col, 0.7), 0.7), 1.6);
     ctx.setLineDash([]);
   }, 16);
-  const t = text(scene, 0, -2, label, size, '#ffffff', { stroke: dim(col, 0.62), strokeThickness: 7 });
+  const t = text(scene, 0, -2, label, size, '#ffffff', { stroke: dim(col, 0.62), strokeThickness: 7, maxW: W - 36 });
   c.add([g, t]);
   c.label = t;
   return c;
@@ -430,7 +520,7 @@ export function popup(scene, w, h, depth = 1000, opts = {}) {
   const panel = scene.add.container(270, 480 + (opts.title ? 12 : 0));
   const tex = panelTex(scene, Math.round(w), Math.round(h));
   panel.add(scene.add.image(0, 0, tex.key).setOrigin(tex.ox, tex.oy).setScale(1 / ZOOM));
-  if (opts.title) panel.add(ribbon(scene, 0, -h / 2 - 4, Math.min(w - 40, opts.title.length * 30 + 120), opts.title, opts.titleColor));
+  if (opts.title) panel.add(ribbon(scene, 0, -h / 2 - 4, Math.min(w - 40, Math.max(isKo ? 0 : 220, boxW(opts.title, 30, 30, isKo ? 120 : 90))), opts.title, opts.titleColor));
   layer.add([dimmer, panel]);
   dimmer.setAlpha(0);
   panel.setScale(0.6).setAlpha(0);
@@ -460,7 +550,7 @@ export function popup(scene, w, h, depth = 1000, opts = {}) {
 export function toast(scene, msg, y = 830, depth = 2000) {
   if (scene._toast) scene._toast.destroy();
   const c = scene.add.container(270, y + 20).setDepth(depth);
-  const w = Math.round(Math.min(500, msg.length * 18 + 70));
+  const w = Math.round(Math.min(500, boxW(msg, 20, 18, 70)));
   c.add(paintedAt(scene, `toast_${w}`, 0, 0, w, 54, 6, (ctx) => {
     rrect(ctx, -2, 2, w + 4, 56, 29);
     fill(ctx, 'rgba(5,20,70,0.4)');
@@ -469,54 +559,11 @@ export function toast(scene, msg, y = 830, depth = 2000) {
     rrect(ctx, 0, 0, w, 54, 27);
     fill(ctx, lin(ctx, 0, 0, 0, 54, ['#3a7ae8', '#1f52c0']));
   }));
-  c.add(text(scene, 0, 0, msg, 20));
+  c.add(text(scene, 0, 0, msg, 20, '#ffffff', { maxW: 456, maxH: 48 }));
   c.setAlpha(0);
   scene._toast = c;
   scene.tweens.add({ targets: c, alpha: 1, y, duration: 160 });
   scene.tweens.add({ targets: c, alpha: 0, delay: 1500, duration: 300, onComplete: () => c.destroy() });
-}
-
-// 밝은 하늘 배경 (로비 탭, 게임 화면). 위 하늘색 → 아래 파랑 + 빛줄기 + 빛 방울 + 흐릿한 블록
-// 화면 밖 여백(가로 -300~840, 세로 -220~1180)까지 덮는다
-export function skyBackground(scene, seed = 'sky', colors = ['#86e4ff', '#4cb4fa', '#3a8cf0', '#2f6fdc']) {
-  const key = 'sky_' + seed;
-  const W2 = 1140, H2 = 1400;
-  canvasTex(scene, key, W2, H2, (ctx) => {
-    ctx.fillStyle = lin(ctx, 0, 220, 0, 220 + 960, colors);
-    ctx.fillRect(0, 0, W2, H2);
-    ctx.translate(300, 220);
-    const r = rand(seed);
-    ctx.save();
-    ctx.globalAlpha = 0.1;
-    for (let k = 0; k < 6; k++) {
-      const x = r.range(-260, 520);
-      ctx.beginPath();
-      ctx.moveTo(x, -240);
-      ctx.lineTo(x + 70, -240);
-      ctx.lineTo(x + 360, 1180);
-      ctx.lineTo(x + 200, 1180);
-      ctx.closePath();
-      fill(ctx, '#ffffff');
-    }
-    ctx.restore();
-    for (let k = 0; k < 20; k++) {
-      const x = r.range(-40, 580), y = r.range(0, 960), rr = r.range(20, 80);
-      circle(ctx, x, y, rr);
-      fill(ctx, rad(ctx, x, y, 0, rr, ['rgba(255,255,255,0.2)', 'rgba(255,255,255,0)']));
-    }
-    for (let k = 0; k < 12; k++) {
-      const x = r.range(-20, 540), y = r.range(0, 960), s = r.range(30, 80);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(r.range(-0.4, 0.4));
-      rrect(ctx, -s / 2, -s / 2, s, s, s * 0.24);
-      fill(ctx, 'rgba(255,255,255,0.07)');
-      rrect(ctx, -s / 2 + 3, -s / 2 + 3, s - 6, s * 0.4, s * 0.18);
-      fill(ctx, 'rgba(255,255,255,0.06)');
-      ctx.restore();
-    }
-  }, 1);
-  return scene.add.image(270, 480 + (H2 / 2 - 220 - 480), key).setDisplaySize(W2, H2);
 }
 
 // 위아래 그라데이션 (가로 띠를 여러 개 그려서. 어떤 그리기 방식에서도 같게 보이게)

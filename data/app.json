@@ -1,5 +1,10 @@
 {
-  "_note": "앱(안드로이드) 설정. admob 번호는 지금 구글이 공개한 '시험 광고' 번호 — 애드몹에 이 게임을 등록하면 진짜 번호로 바꾸고 testing을 false로. 앱 번호(appId)는 android/app/src/main/AndroidManifest.xml에도 같이 바꾼다. 결제 상품 번호(id)는 data/economy.json shop에 있다 (플레이 콘솔 › 인앱 상품에 같은 번호로 만든다).",
+  "_note": "앱(안드로이드) 설정. admob 번호는 지금 구글이 공개한 '시험 광고' 번호 — 애드몹에 이 게임을 등록하면 진짜 번호로 바꾸고 testing을 false로. 앱 번호(appId)는 android/app/src/main/AndroidManifest.xml에도 같이 바꾼다.",
+  "contactMail": "contact@rootforestgames.com",
+  "notify": {
+    "_note": "폰 알림(앱에서만). dailyHour = 오늘의 퍼즐·출석 알림을 보내는 시각, dailyAfterDays = 마지막으로 논 날에서 며칠 뒤에 보낼지(그 뒤로는 안 보냄), quietFrom~quietTo = 이 시간에는 안 보내고 아침으로 미룸.",
+    "dailyHour": 19, "dailyAfterDays": [1, 3], "quietFrom": 21, "quietTo": 9
+  },
   "admob": {
     "testing": true,
     "rewardedAndroid": "ca-app-pub-3940256099942544/5224354917",

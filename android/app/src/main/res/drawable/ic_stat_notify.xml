@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알림 작은 아이콘 (상태 바에 흰 모양): 블록 네 칸, 한 칸은 비스듬히 떠 있음 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4,13 h6 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-6 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M14,13 h6 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-6 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4,3 h6 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-6 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M17.5,1.5 L22.5,6.5 L17.5,11.5 L12.5,6.5 Z" />
+</vector>

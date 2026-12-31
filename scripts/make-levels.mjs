@@ -136,7 +136,7 @@ const SPECS = [
     board: ['...b....', '...g....', '...b....', 'bgb.bbgb', '...b....', '...b....', '...g....', '...b....'] },
   { id: 6, goal: 'gem', pool: 'easy', gen: { pattern: 'pillars', density: 0.55, gems: 5 } },
   { id: 7, goal: 'gem', pool: 'easy', gen: { pattern: 'diamond', density: 0.35, gems: 5 } },
-  { id: 8, goal: 'score', score: 400, pool: 'easy', gen: { pattern: 'corners', density: 0.45 } },
+  { id: 8, goal: 'score', score: 400, pool: 'easy', tip: "지운 뒤 블록 3개 안에 또 지우면\n'연속'이 이어져서 점수가 더 커요!", gen: { pattern: 'corners', density: 0.45 } },
   { id: 9, goal: 'gem', pool: 'easy', gen: { pattern: 'lower', density: 0.5, gems: 6 } },
   { id: 10, goal: 'gem', pool: 'normal', gen: { pattern: 'frame2', density: 0.45, gems: 6 } },
   // 11~: 나무 상자 등장

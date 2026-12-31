@@ -32,6 +32,7 @@ const savePng = {
 export default defineConfig({
   base: './',
   server: { host: true, port: 5281 },
+  define: { __APP_VERSION__: JSON.stringify(JSON.parse(fs.readFileSync('package.json', 'utf8')).version) },
   build: { target: 'es2022' },
   plugins: [savePng],
 });

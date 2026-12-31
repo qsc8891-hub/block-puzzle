@@ -2,25 +2,28 @@
 // 지도 탭은 레벨 버튼이 아래에서 위로 길처럼 이어지고, 위아래로 끌어서 움직인다.
 import Phaser from 'phaser';
 import { setupCamera, ZOOM, TOP, BOT, EXTRA } from '../view.js';
-import { makeTextures, img, text, button, iconButton, pill, card, ribbon, popup, toast, vGradient, shade, UI_COLORS, skyBackground, paintedAt } from '../ui/kit.js';
+import { boxW, makeTextures, img, text, button, iconButton, pill, card, ribbon, popup, toast, vGradient, shade, UI_COLORS, paintedAt } from '../ui/kit.js';
+import { backdrop } from '../ui/backdrop.js';
 import { icon } from '../ui/icons.js';
 import { makeMapArt, sprite, makeNodeTex, SPRITES, MAP_ART } from '../ui/mapArt.js';
-import { MapWorld, CH, X0, X1 } from '../ui/mapWorld.js';
+import { MapWorld, BASE_Y, nodeX, nodeY } from '../ui/mapWorld.js';
+import { MapGround } from '../ui/mapGround.js';
 import { canvasTex, rad, lin, rrect, fill, stroke, ellipse } from '../ui/paint.js';
 import { showLevelStart, showBuyBooster, showHearts, showNewBoosters, showReward, streakLabel } from '../ui/dialogs.js';
-import { rewardAd, buy, priceOf } from '../platform/index.js';
+import { rewardAd } from '../platform/index.js';
 import { LEVELS } from './GameScene.js';
 import { Save } from '../save.js';
+import { CAN_NOTIFY, askPermission } from '../platform/notify.js';
+import { openMail, VERSION } from '../platform/contact.js';
 import * as Theme from '../game/theme.js';
 import * as Daily from '../game/daily.js';
 import { applyTheme } from '../game/theme.js';
 import { Sound } from '../game/sound.js';
 import { Music } from '../game/music.js';
 import * as E from '../game/economy.js';
+import { LOCALE, LANG, LANGS, LANG_NAMES, NO_TR, isKo, tr } from '../i18n/index.js';
 
-const GAP = 108;
-const BASE_Y = 760;
-const CLASSIC_UNLOCK = 10;
+const CLASSIC_UNLOCK = E.ECO.classicUnlock;
 const TOP_H = TOP + 100; // 위 띠 아래 끝 (긴 폰이면 화면 맨 위에 붙음)
 // 지도 그림 크기 배율 (움직임에 쓰는 크기도 여기에 맞춘다)
 const SK = MAP_ART / ZOOM;
@@ -39,8 +42,6 @@ const CHAPTERS = [
   { name: '노을 사막', kind: 'desert' },
   { name: '눈꽃 설산', kind: 'snow' },
 ];
-const nodeY = (id) => BASE_Y - (id - 1) * GAP;
-const nodeX = (id) => 270 + Math.sin(id * 0.85) * 150;
 
 export class MapScene extends Phaser.Scene {
   constructor() {
@@ -69,7 +70,10 @@ export class MapScene extends Phaser.Scene {
     this.drawFog();
     this.minY = Math.min(0, TAB_Y - 54 - (BASE_Y + 200));
     this.maxY = -(nodeY(LEVELS.length) - 420 - TOP_H);
+    this.buildCull();
+    this.seenY = null;
     this.setScroll(520 - nodeY(current));
+    this.updateView();
     this.buildScroll();
 
     // 다른 탭 화면은 지도를 덮고 그린다
@@ -85,6 +89,7 @@ export class MapScene extends Phaser.Scene {
     // 새로 열린 부스터 선물
     const fresh = E.grantUnlocks();
     if (fresh.length) this.time.delayedCall(350, () => showNewBoosters(this, fresh, () => this.refresh()));
+    else this.time.delayedCall(700, () => this.askNotify());
   }
 
   refresh() {
@@ -104,8 +109,8 @@ export class MapScene extends Phaser.Scene {
     }, 1);
     this.add.image(270, TOP - 300 + 210, 'top_band').setDisplaySize(1140, 420).setDepth(D);
 
-    this.heartPill = pill(this, 100, TOP + 50, 160, 'heart', '5', { sub: true }).setDepth(D);
-    this.heartPill.setSize(160, 44).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+    this.heartPill = pill(this, 107, TOP + 50, 150, 'heart', '5', { sub: true }).setDepth(D);
+    this.heartPill.setSize(150, 44).setInteractive({ useHandCursor: true }).on('pointerup', () => {
       const h = E.hearts();
       if (h.inf > 0) toast(this, `무한 하트 ${E.fmtTime(h.inf)} 남았어요`);
       else if (h.n < h.max) showHearts(this, () => this.refresh());
@@ -122,7 +127,7 @@ export class MapScene extends Phaser.Scene {
     this.heartPill.value.setText(h.inf > 0 ? '∞' : String(h.n));
     this.heartPill.icon.setTexture(h.inf > 0 ? 'ic_heartInf' : 'ic_heart');
     this.heartPill.sub.setText(h.inf > 0 ? E.fmtTime(h.inf) : h.n >= h.max ? '가득' : E.fmtTime(h.msToNext));
-    this.coinPill.value.setText(E.coins().toLocaleString());
+    this.coinPill.value.setText(E.coins().toLocaleString(LOCALE));
   }
 
   // ---------- 아래: 탭 ----------
@@ -165,7 +170,7 @@ export class MapScene extends Phaser.Scene {
         fill(ctx, lin(ctx, 0, 8, 0, 40, ['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.05)']));
       }).setVisible(false);
       const ic = icon(this, 0, -6, t.icon, 54);
-      const label = text(this, 0, 30, t.label, 16, '#ffffff');
+      const label = text(this, 0, 30, t.label, 16, '#ffffff', { maxW: 98 });
       const z = this.add.zone(0, 0, 108, 104).setInteractive({ useHandCursor: true });
       z.on('pointerup', () => {
         if (this.tab === t.id) return;
@@ -192,7 +197,7 @@ export class MapScene extends Phaser.Scene {
     this.content.setVisible(id === 'map');
     if (this.vig) this.vig.setVisible(id === 'map');
     if (id !== 'map') {
-      this.page.add(skyBackground(this, 'lobby'));
+      this.page.add(backdrop(this, Theme.THEMES[0]));
       this[`page_${id}`]();
     }
   }
@@ -222,11 +227,11 @@ export class MapScene extends Phaser.Scene {
         P.add(img(this, x, y, ch === '.' ? 'slot' : 'blk' + ch, S - 1).setAlpha(open ? 1 : 0.5));
       }),
     );
-    P.add(text(this, 270, 610, '끝없이 놓고 지우면서\n최고 점수에 도전하세요!', 21, '#ffffff', { weight: 'normal', lineSpacing: 6 }));
+    P.add(text(this, 270, 610, '끝없이 놓고 지우면서\n최고 점수에 도전하세요!', 21, '#ffffff', { weight: 'normal', lineSpacing: 6, maxW: 480, maxH: 70 }));
     if (open) {
       P.add(card(this, 270, 682, 260, 50, 0x1b2150, { radius: 25 }));
       P.add(icon(this, 170, 682, 'trophy', 40));
-      P.add(text(this, 290, 683, `최고 ${Save.data.classicBest.toLocaleString()}`, 24, '#ffe28a'));
+      P.add(text(this, 290, 683, `최고 ${Save.data.classicBest.toLocaleString(LOCALE)}`, 24, '#ffe28a', { maxW: 180 }));
       P.add(button(this, 270, 772, 280, 80, '시작', UI_COLORS.green, () => {
         Sound.unlock();
         this.scene.start('game', { mode: 'classic' });
@@ -246,15 +251,15 @@ export class MapScene extends Phaser.Scene {
     const ws = Save.data.winStreak || 0;
     P.add(card(this, 270, 380, 470, 330, 0x2a2470, { radius: 26, border: 0xffc93c }));
     P.add(icon(this, 92, 262, 'trophy', 70));
-    P.add(text(this, 140, 250, '연승 보상', 30, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 6 }));
-    P.add(text(this, 140, 284, '연달아 깨면 다음 판에 공짜 부스터!', 17, '#c9d0ff', { ox: 0, weight: 'normal' }));
+    P.add(text(this, 140, 250, '연승 보상', 30, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 6, maxW: 340 }));
+    P.add(text(this, 140, 284, '연달아 깨면 다음 판에 공짜 부스터!', 17, '#c9d0ff', { ox: 0, weight: 'normal', maxW: 340, maxH: 42 }));
     const steps = E.ECO.winStreak;
     for (let k = 1; k < steps.length; k++) {
       const x = 270 + (k - 2) * 150, y = 400;
       const on = open && Math.min(ws, steps.length - 1) === k;
       const done = open && ws >= k;
       P.add(card(this, x, y, 132, 150, on ? 0x5a3aa0 : 0x1b2150, { border: on ? 0xffe28a : null }));
-      P.add(text(this, x, y - 52, k === steps.length - 1 ? `${k}연승+` : `${k}연승`, 20, done ? '#ffe28a' : '#8d96d0'));
+      P.add(text(this, x, y - 52, k === steps.length - 1 ? `${k}연승+` : `${k}연승`, 20, done ? '#ffe28a' : '#8d96d0', { maxW: 122, maxH: 40 }));
       const gifts = Object.entries(steps[k]);
       gifts.forEach(([id, n], j) => {
         const gx = x + (j - (gifts.length - 1) / 2) * 56;
@@ -273,32 +278,32 @@ export class MapScene extends Phaser.Scene {
       P.add(lockShade);
       P.add(icon(this, 270, 400, 'lock', 90));
     }
-    P.add(text(this, 270, 512, msg, 20, open && ws > 0 ? '#5df29a' : '#ffffff'));
+    P.add(text(this, 270, 512, msg, 20, open && ws > 0 ? '#5df29a' : '#ffffff', { maxW: 440, maxH: 48 }));
     // 오늘의 퍼즐
     {
       const y = 612, done = Daily.puzzleDone();
       P.add(card(this, 270, y, 470, 92, 0x2a2470, { radius: 22, border: done ? 0x5df29a : 0xffc93c }));
       P.add(icon(this, 76, y, 'star', 60));
-      P.add(text(this, 118, y - 16, '오늘의 퍼즐', 24, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 5 }));
-      P.add(text(this, 118, y + 16, done ? '오늘은 깼어요! 내일 새 퍼즐' : `하루 한 판 · 깨면 코인 ${E.ECO.daily.coins} + 부스터`, 15, '#c9d0ff', { ox: 0, weight: 'normal' }));
+      P.add(text(this, 118, y - 16, '오늘의 퍼즐', 24, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 5, maxW: 250 }));
+      P.add(text(this, 118, y + 16, done ? '오늘은 깼어요! 내일 새 퍼즐' : E.unlockedIds().length ? `하루 한 판 · 깨면 코인 ${E.ECO.daily.coins} + 부스터` : '하루 한 판 · 깨면 코인 선물', 15, '#c9d0ff', { ox: 0, weight: 'normal', maxW: 252, maxH: 40 }));
       P.add(button(this, 436, y, 116, 56, done ? '또 하기' : '도전', done ? UI_COLORS.blue : UI_COLORS.green, () => this.scene.start('game', { mode: 'daily' }), { size: 23 }));
     }
     // 출석 보상: 7칸, 오늘 받을 칸이 반짝
     {
       const y = 746, day = Daily.attendDay(), can = Daily.canAttend();
       P.add(card(this, 270, y, 470, 150, 0x2a2470, { radius: 22, border: can ? 0xffc93c : null }));
-      P.add(text(this, 56, y - 50, '출석 보상', 22, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 5 }));
-      P.add(text(this, 180, y - 50, can ? '오늘 선물을 받아 가세요!' : '내일 또 와 주세요', 15, '#c9d0ff', { ox: 0, weight: 'normal' }));
+      P.add(text(this, 56, y - 50, '출석 보상', 22, '#ffe28a', { ox: 0, stroke: '#3b1f00', strokeThickness: 5, maxW: isKo ? 0 : 190 }));
+      P.add(text(this, isKo ? 180 : 262, y - 50, can ? '오늘 선물을 받아 가세요!' : '내일 또 와 주세요', 15, '#c9d0ff', { ox: 0, weight: 'normal', maxW: isKo ? 0 : 230, maxH: 40 }));
       Daily.ATTEND.forEach((r, k) => {
-        const x = 70 + k * 50, yy = y + 4;
+        const x = 65 + k * 48, yy = y + 16;
         const got = k < day || (k === day && !can);
         const now = k === day && can;
-        P.add(card(this, x, yy, 44, 56, now ? 0x5a3aa0 : 0x1b2150, { radius: 12, border: now ? 0xffe28a : null }));
-        const ic = k === 6 ? 'chest' : r.boosters ? 'hammer' : 'coin';
+        P.add(card(this, x, yy, 42, 62, now ? 0x5a3aa0 : 0x1b2150, { radius: 12, border: now ? 0xffe28a : null }));
+        const ic = k === 6 ? 'chest' : r.boosters ? 'chest' : 'coin';
         P.add(icon(this, x, yy - 6, ic, k === 6 ? 34 : 28).setAlpha(got ? 0.4 : 1));
-        P.add(text(this, x, yy + 18, got ? '✓' : `${k + 1}일`, 12, got ? '#5df29a' : '#ffffff'));
+        P.add(text(this, x, yy + 20, got ? '✓' : `${k + 1}일`, 12, got ? '#5df29a' : '#ffffff', { maxW: 40 }));
       });
-      P.add(button(this, 436, y + 4, 96, 56, '받기', can ? UI_COLORS.green : 0x5a628a, () => {
+      P.add(button(this, isKo ? 438 : 440, y + 16, isKo ? 100 : 102, 58, '받기', can ? UI_COLORS.green : 0x5a628a, () => {
         const got = Daily.claimAttend();
         if (!got) return toast(this, '오늘 선물은 이미 받았어요');
         showReward(this, `출석 ${day + 1}일째`, got, () => this.refresh(), day === 6 ? 'chest' : 'coin');
@@ -335,7 +340,7 @@ export class MapScene extends Phaser.Scene {
     const label = (y, t) => {
       P.add(text(this, 28, y, t, 21, '#ffe28a', { ox: 0, stroke: '#070920', strokeThickness: 4 }));
       const g = this.add.graphics();
-      g.fillStyle(0xffc93c, 0.3).fillRect(28 + t.length * 21 + 12, y, 480 - t.length * 21, 2);
+      g.fillStyle(0xffc93c, 0.3).fillRect(28 + boxW(t, 21, 21, 12), y, 492 - boxW(t, 21, 21, 12), 2);
       P.add(g);
     };
     const tap = (x, y, w, h, fn) => {
@@ -347,129 +352,66 @@ export class MapScene extends Phaser.Scene {
       });
       P.add(z);
     };
-    const priceTag = (x, y, w, id, price) => {
-      P.add(card(this, x, y, w, 34, 0x3fd07a, { radius: 17 }));
-      P.add(text(this, x, y, priceOf(id, price), 16, '#ffffff', { stroke: '#1d5a33', strokeThickness: 3 }));
+    P.add(ribbon(this, 270, TOP + 150, 300, '상점', 0xff6aa8));
+    let y = TOP + 226;
+
+    // 값 알약: 코인(초록) 또는 광고(보라, 다 봤으면 회색)
+    const pill = (x, y, w, ad, t, on = true) => {
+      P.add(card(this, x, y, w, 30, ad ? (on ? 0x8a5cff : 0x4a5280) : 0x3fd07a, { radius: 15 }));
+      P.add(icon(this, x - w / 2 + 20, y, ad ? 'ad' : 'coin', 23));
+      P.add(text(this, x + 12, y, t, 15, '#ffffff', { maxW: w - 48 }));
     };
-    const tag = (x, y, t) => {
-      P.add(card(this, x, y, t.length * 15 + 22, 26, 0xff5a6a, { radius: 13 }));
-      P.add(text(this, x, y, t, 14));
+
+    // 코인 · 하트
+    label(y, '코인 · 하트');
+    const A = E.ECO.ads;
+    const coinLeft = E.adsLeft(), heartLeft = E.adsLeft('heart');
+    const wide = (x, ic, title, fn) => {
+      P.add(card(this, x, y + 98, 240, 150, 0x4a2a7a, { border: 0xffc93c }));
+      P.add(icon(this, x - 58, y + 80, ic, 84));
+      P.add(text(this, x + 46, y + 80, title, 23, '#ffffff', { stroke: '#070920', strokeThickness: 4, maxW: 122, maxH: 80 }));
+      tap(x, y + 98, 240, 150, fn);
     };
-    const sale = (p) => buy(this, p.id, p.price, (got) => showReward(this, '구매 완료', got, () => this.refresh(), 'chest'));
-    let y = TOP + 120;
+    wide(144, 'coin', `코인\n${A.coins}개`, () => this.adCoins());
+    pill(144, y + 144, 150, true, `광고 ${coinLeft}/${A.perDay}`, coinLeft > 0);
+    wide(396, 'heart', '하트', () => this.buyHearts());
+    pill(342, y + 144, 98, false, String(E.ECO.hearts.refillCost));
+    pill(450, y + 144, 98, true, `${heartLeft}/${A.heart.perDay}`, heartLeft > 0);
+    y += 202;
 
-    // 시작 묶음 (한 번만)
-    const st = E.ECO.shop.starter;
-    if (!E.starterBought()) {
-      const cy = y + 84;
-      P.add(card(this, 270, cy, 496, 176, 0x4a2a7a, { border: 0xffc93c }));
-      P.add(text(this, 270, cy - 60, st.name, 28, '#ffe28a', { stroke: '#3b1f00', strokeThickness: 6 }));
-      tag(84, cy - 74, '한 번만!');
-      const items = [['coin', st.coins.toLocaleString()], ...Object.entries(st.boosters).map(([id, n]) => [id, `×${n}`]), ['heartInf', E.fmtMinutes(st.infiniteMin)]];
-      items.forEach(([ic, t], k) => {
-        const x = 270 + (k - (items.length - 1) / 2) * 88;
-        P.add(icon(this, x, cy - 6, ic, 52));
-        P.add(text(this, x, cy + 30, t, 17, '#ffffff', { stroke: '#070920', strokeThickness: 4 }));
-      });
-      priceTag(270, cy + 64, 170, st.id, st.price);
-      tap(270, cy, 496, 176, () => sale(st));
-      y += 196;
-    }
-
-    // 묶음 상품
-    label(y, '묶음');
-    E.ECO.shop.bundles.forEach((b, k) => {
-      const x = 270 + (k - 1) * 164, cy = y + 160;
-      P.add(card(this, x, cy, 156, 264, k === 2 ? 0x4a2a7a : 0x232a66, { border: b.tag ? 0xffc93c : null }));
-      if (b.tag) tag(x, cy - 132, b.tag);
-      P.add(text(this, x, cy - 106, b.name, 19, '#ffffff', { stroke: '#070920', strokeThickness: 4 }));
-      const piles = k + 1;
-      for (let j = 0; j < piles; j++) P.add(icon(this, x + (j - (piles - 1) / 2) * 16, cy - 68 - (j % 2) * 6, 'coin', 42));
-      P.add(text(this, x, cy - 36, b.coins.toLocaleString(), 22, '#ffe28a', { stroke: '#070920', strokeThickness: 4 }));
-      Object.entries(b.boosters).forEach(([id, n], m) => {
-        const bx = x + (m % 2 ? 36 : -36), by = cy + 2 + Math.floor(m / 2) * 36;
-        P.add(icon(this, bx - 12, by, id, 34));
-        P.add(text(this, bx + 14, by + 2, `×${n}`, 16, '#ffffff', { stroke: '#070920', strokeThickness: 3 }));
-      });
-      P.add(icon(this, x - 40, cy + 74, 'heartInf', 32));
-      P.add(text(this, x - 20, cy + 75, E.fmtMinutes(b.infiniteMin), 16, '#ffb3c2', { ox: 0, stroke: '#070920', strokeThickness: 3 }));
-      priceTag(x, cy + 110, 128, b.id, b.price);
-      tap(x, cy, 156, 264, () => sale(b));
-    });
-    y += 318;
-
-    // 무료 · 하트
-    label(y, '무료 · 하트');
-    const adLeft = E.adsLeft();
-    const free = [
-      { ic: 'coin', title: `코인 ${E.ECO.ads.coins}`, sub: `광고 ${adLeft}/${E.ECO.ads.perDay}`, run: () => this.adReward('coins') },
-      { ic: 'chest', title: '부스터 1개', sub: `광고 ${adLeft}/${E.ECO.ads.perDay}`, run: () => this.adReward('booster') },
-      { ic: 'heart', title: '하트 가득', sub: `코인 ${E.ECO.hearts.refillCost}`, run: () => this.buyHearts() },
-    ];
-    free.forEach((f, k) => {
-      const x = 96 + k * 174, fy = y + 80;
-      P.add(card(this, x, fy, 160, 120, 0x232a66));
-      P.add(icon(this, x - 40, fy - 12, f.ic, 60));
-      P.add(text(this, x + 26, fy - 12, f.title.replace(' ', '\n'), 18, '#ffffff', { lineSpacing: 2 }));
-      const ad = f.ic !== 'heart';
-      P.add(card(this, x, fy + 38, 136, 30, ad ? (adLeft ? 0x8a5cff : 0x4a5280) : 0x3fd07a, { radius: 15 }));
-      if (ad) P.add(icon(this, x - 44, fy + 38, 'ad', 26));
-      else P.add(icon(this, x - 50, fy + 38, 'coin', 24));
-      P.add(text(this, x + 10, fy + 38, f.sub, 15));
-      tap(x, fy, 160, 120, f.run);
-    });
-    y += 170;
-
-    // 부스터
+    // 부스터: 코인이나 광고로 (누르면 고르는 창)
     label(y, '부스터');
     const ids = Object.keys(E.BOOSTERS).sort((a, b) => E.BOOSTERS[a].unlock - E.BOOSTERS[b].unlock);
     ids.forEach((id, k) => {
       const b = E.BOOSTERS[id];
       const row = Math.floor(k / 4), col = k % 4;
       const perRow = row === 0 ? 4 : 3;
-      const x = 270 + (col - (perRow - 1) / 2) * 126, by = y + 76 + row * 136;
+      const x = 270 + (col - (perRow - 1) / 2) * 126, by = y + 108 + row * 180;
       const open = E.isUnlocked(id);
-      P.add(card(this, x, by, 116, 124, 0x232a66));
-      const ic = icon(this, x, by - 20, id, 62);
+      P.add(card(this, x, by, 116, 170, 0x232a66));
+      const ic = icon(this, x, by - 44, id, 62);
       P.add(ic);
-      P.add(text(this, x, by + 20, b.name, 14, '#c9d0ff'));
+      P.add(text(this, x, by - 1, b.name, 15, '#ffffff', { stroke: '#070920', strokeThickness: 3, maxW: 108, maxH: 36 }));
       const n = E.count(id);
       if (n > 0) {
-        // 묶음으로 받은 것은 아직 안 열렸어도 숫자를 보여 준다
         const g = this.add.graphics();
-        g.fillStyle(0x070920, 1).fillCircle(x + 42, by - 46, 16);
-        g.fillStyle(0xff5a6a, 1).fillCircle(x + 42, by - 46, 14);
-        P.add([g, text(this, x + 42, by - 46, String(n), 16)]);
+        g.fillStyle(0x070920, 1).fillCircle(x + 42, by - 69, 16);
+        g.fillStyle(0xff5a6a, 1).fillCircle(x + 42, by - 69, 14);
+        P.add([g, text(this, x + 42, by - 69, String(n), 16)]);
       }
       if (open) {
-        P.add(icon(this, x - 24, by + 45, 'coin', 22));
-        P.add(text(this, x - 10, by + 46, String(b.price), 17, '#ffe28a', { ox: 0 }));
-        tap(x, by, 116, 124, () => showBuyBooster(this, id, () => this.refresh()));
+        const left = E.adsLeft('item_' + id);
+        pill(x, by + 28, 98, false, String(b.price));
+        pill(x, by + 62, 98, true, `${left}/${A.item.perDay}`, left > 0);
+        tap(x, by, 116, 170, () => showBuyBooster(this, id, () => this.refresh()));
       } else {
         ic.setAlpha(0.3);
-        P.add(icon(this, x, by - 20, 'lock', 36));
-        P.add(text(this, x, by + 45, `레벨 ${b.unlock}`, 15, '#8d96d0'));
-        tap(x, by, 116, 124, () => toast(this, `레벨 ${b.unlock}에서 열려요`));
+        P.add(icon(this, x, by - 44, 'lock', 36));
+        P.add(text(this, x, by + 44, `레벨 ${b.unlock}`, 16, '#c9d0ff', { maxW: 108 }));
+        tap(x, by, 116, 170, () => toast(this, `레벨 ${b.unlock}에서 열려요`));
       }
     });
-    y += 300;
-
-    // 코인 묶음
-    label(y, '코인');
-    E.ECO.shop.coinPacks.forEach((pk, k) => {
-      const x = 270 + (k - 1.5) * 126, cy = y + 100;
-      P.add(card(this, x, cy, 116, 150, k === 3 ? 0x4a2a7a : 0x232a66, { border: pk.tag ? 0xffc93c : null }));
-      const piles = k + 1;
-      for (let j = 0; j < piles; j++) {
-        const a = j - (piles - 1) / 2;
-        P.add(icon(this, x + a * 16, cy - 30 - (j % 2) * 8, 'coin', 44));
-      }
-      P.add(text(this, x, cy + 12, pk.coins.toLocaleString(), 22, '#ffe28a', { stroke: '#070920', strokeThickness: 4 }));
-      priceTag(x, cy + 50, 100, pk.id, pk.price);
-      if (pk.tag) tag(x, cy - 74, pk.tag);
-      tap(x, cy, 116, 150, () => sale(pk));
-    });
-    y += 200;
+    y += 384;
 
     // 밀기: 내용이 화면보다 길면 그만큼만
     const min = Math.min(0, VIEW_BOT - 10 - y);
@@ -484,18 +426,13 @@ export class MapScene extends Phaser.Scene {
     this.shopY = ps.box.y;
   }
 
-  adReward(kind) {
-    if (E.adsLeft() <= 0) return toast(this, '오늘 광고 보상을 다 받았어요');
-    if (kind === 'booster' && !E.unlockedIds().length) return toast(this, `부스터는 레벨 ${E.BOOSTERS.hammer.unlock}에서 열려요`);
+  // 광고 보고 코인
+  adCoins() {
+    if (E.adsLeft() <= 0) return toast(this, '오늘 광고 코인을 다 받았어요');
     rewardAd(this, () => {
       E.useAd();
-      if (kind === 'coins') {
-        E.addCoins(E.ECO.ads.coins);
-        showReward(this, '광고 보상', { coins: E.ECO.ads.coins }, () => this.refresh(), 'coin');
-      } else {
-        const got = E.randomBoosters(1);
-        showReward(this, '광고 보상', { boosters: got }, () => this.refresh());
-      }
+      E.addCoins(E.ECO.ads.coins);
+      showReward(this, '광고 보상', { coins: E.ECO.ads.coins }, () => this.refresh(), 'coin');
     });
   }
 
@@ -510,7 +447,7 @@ export class MapScene extends Phaser.Scene {
   page_theme() {
     const P = this.page;
     P.add(ribbon(this, 270, 160, 300, '테마', 0x29c5f6));
-    P.add(text(this, 270, 214, '블록 색과 게임 판이 바뀌어요', 17, '#ffffff', { weight: 'normal' }));
+    P.add(text(this, 270, 214, '블록 색과 게임 판이 바뀌어요', 17, '#ffffff', { weight: 'normal', maxW: 490 }));
     const cur = Theme.current();
     Theme.THEMES.forEach((t, k) => {
       const y = 300 + k * 122;
@@ -535,14 +472,14 @@ export class MapScene extends Phaser.Scene {
           }
         }
       P.add(g);
-      P.add(text(this, 160, y - 18, t.name, 26, '#ffffff', { ox: 0 }));
+      P.add(text(this, 160, y - 18, t.name, 26, '#ffffff', { ox: 0, maxW: 210 }));
       const u = t.unlock;
       let sub;
       if (on) sub = '사용 중';
       else if (have) sub = '가지고 있어요';
       else if (u.level) sub = `레벨 ${u.level}을 깨면 열려요`;
       else sub = '코인으로 살 수 있어요';
-      P.add(text(this, 160, y + 18, sub, 17, on ? '#5df29a' : '#ffffff', { ox: 0, weight: 'normal' }));
+      P.add(text(this, 160, y + 18, sub, 17, on ? '#5df29a' : '#ffffff', { ox: 0, weight: 'normal', maxW: 212, maxH: 44 }));
       const bx = 438;
       if (on) {
         P.add(icon(this, bx, y, 'star', 56));
@@ -563,8 +500,8 @@ export class MapScene extends Phaser.Scene {
   buyTheme(t) {
     const pop = popup(this, 420, 330, 1500, { title: t.name, titleColor: 0x3f9cff, onClose: () => {} });
     const P = pop.panel;
-    P.add(text(this, 0, -60, `'${t.name}' 테마를\n코인 ${t.unlock.coins.toLocaleString()}개로 살까요?`, 23, '#ffffff', { align: 'center', lineSpacing: 6 }));
-    P.add(text(this, 0, 4, `지금 코인 ${E.coins().toLocaleString()}개`, 18, '#ffe28a', { weight: 'normal' }));
+    P.add(text(this, 0, -60, `'${t.name}' 테마를\n코인 ${t.unlock.coins.toLocaleString(LOCALE)}개로 살까요?`, 23, '#ffffff', { align: 'center', lineSpacing: 6, maxW: 370, maxH: 90 }));
+    P.add(text(this, 0, 4, `지금 코인 ${E.coins().toLocaleString(LOCALE)}개`, 18, '#ffe28a', { weight: 'normal', maxW: 370 }));
     P.add(button(this, 0, 86, 240, 70, '살게요', UI_COLORS.green, () => {
       if (!Theme.buy(t)) {
         Sound.invalid();
@@ -579,20 +516,33 @@ export class MapScene extends Phaser.Scene {
   // ---------- 설정 ----------
 
   showSettings() {
-    const pop = popup(this, 420, 540, 1500, { title: '설정', titleColor: 0x3f9cff, onClose: () => {} });
+    // 두 칸씩: 켜고 끄는 것 → 언어 → 문의하기, 맨 아래 버전
+    const cells = [['효과음', 'sound'], ['배경음악', 'music'], ['진동', 'vibrate']];
+    if (CAN_NOTIFY) cells.push(['알림', 'notify']);
+    const H = 620;
+    const pop = popup(this, 440, H, 1500, { title: '설정', titleColor: 0x3f9cff, onClose: () => {} });
     const P = pop.panel;
-    const toggle = (y, label, key) => {
-      P.add(button(this, 0, y, 300, 56, `${label} ${Save.data[key] ? '켬' : '끔'}`, Save.data[key] ? UI_COLORS.green : 0x5a628a, () => {
-        Save.data[key] = !Save.data[key];
+    const again = () => pop.close(() => this.showSettings());
+    let k = 0;
+    const cell = (label, color, fn, opts = {}) => {
+      const x = k % 2 ? 100 : -100, y = -H / 2 + 88 + Math.floor(k / 2) * 68;
+      k++;
+      P.add(button(this, x, y, 188, 58, label, color, fn, { size: 22, ...opts }));
+    };
+    for (const [label, key] of cells) {
+      const on = !!Save.data[key];
+      cell(`${label} ${on ? '켬' : '끔'}`, on ? UI_COLORS.green : 0x5a628a, async () => {
+        if (key === 'notify' && !on && !(await askPermission())) return toast(this, '폰 설정에서 이 게임의 알림을 허용해 주세요', 820, 3000);
+        Save.data[key] = !on;
         Save.write();
         if (key === 'music') Music.refresh('lobby');
-        pop.close(() => this.showSettings());
-      }, { size: 24 }));
-    };
-    toggle(-196, '효과음', 'sound');
-    toggle(-128, '배경음악', 'music');
-    toggle(-60, '진동', 'vibrate');
-    P.add(text(this, 0, -4, '시험용 (출시판에는 없음)', 16, '#8d96d0'));
+        again();
+      });
+    }
+    cell(NO_TR + LANG_NAMES[LANG], 0x29b6d6, () => pop.close(() => this.showLanguages()), { icon: 'globe', iconSize: 34 });
+    cell('문의하기', 0x29b6d6, () => openMail());
+    P.add(text(this, 0, H / 2 - 30, `버전 ${VERSION}`, 15, '#c9d0ff', { weight: 'normal' }));
+    P.add(text(this, 0, 28, '시험용 (출시판에는 없음)', 16, '#8d96d0'));
     const test = [
       ['레벨 모두 열기', () => { Save.data.cleared = Math.max(Save.data.cleared, LEVELS.length - 1); }],
       ['코인 +1,000', () => { Save.data.coins += 1000; }],
@@ -600,8 +550,8 @@ export class MapScene extends Phaser.Scene {
       ['처음부터 다시', () => Save.reset()],
     ];
     test.forEach(([label, fn], k) => {
-      const x = k % 2 ? 90 : -90, y = 60 + Math.floor(k / 2) * 76;
-      P.add(button(this, x, y, 170, 56, label, 0x5a4a80, () => {
+      const x = k % 2 ? 100 : -100, y = 88 + Math.floor(k / 2) * 70;
+      P.add(button(this, x, y, 188, 56, label, 0x5a4a80, () => {
         fn();
         Save.write();
         this.scene.restart({ tab: this.tab });
@@ -609,28 +559,50 @@ export class MapScene extends Phaser.Scene {
     });
   }
 
+  // 언어 고르기: 고르면 게임을 다시 켠다
+  showLanguages() {
+    const pop = popup(this, 440, 450, 1500, { title: '언어', titleColor: 0x3f9cff, onClose: () => this.showSettings() });
+    LANGS.forEach((l, k) => {
+      const on = l === LANG;
+      pop.panel.add(button(this, k % 2 ? 100 : -100, -132 + Math.floor(k / 2) * 84, 188, 66, NO_TR + LANG_NAMES[l], on ? UI_COLORS.green : UI_COLORS.blue, () => {
+        if (on) return pop.close(() => this.showSettings());
+        Save.data.lang = l;
+        Save.write();
+        const u = new URL(location.href);
+        u.searchParams.delete('lang'); // 점검용 주소가 고른 말을 덮지 않게
+        location.replace(u);
+      }, { size: 24 }));
+    });
+  }
+
+  // 처음 하트를 잃고 지도로 돌아왔을 때 한 번만: 알림을 받을지 묻는다 (앱에서만)
+  askNotify(force = false) {
+    const h = E.hearts();
+    if ((!CAN_NOTIFY && !force) || Save.data.notify !== null || h.n >= h.max || h.inf > 0 || this._pops?.length) return;
+    const answer = (on) => pop.close(async () => {
+      Save.data.notify = on && (await askPermission());
+      Save.write();
+    });
+    const pop = popup(this, 430, 420, 1500, { title: '알림', titleColor: 0x3f9cff, onBack: () => answer(false) });
+    const P = pop.panel;
+    P.add(icon(this, 0, -108, 'heart', 96));
+    P.add(text(this, 0, -8, '하트가 가득 차면\n알려 드릴까요?', 26, '#ffffff', { maxW: 380, maxH: 84 }));
+    P.add(button(this, 0, 82, 280, 70, '알려 주세요', UI_COLORS.green, () => answer(true), { size: 27 }));
+    P.add(button(this, 0, 160, 200, 52, '괜찮아요', 0x5a628a, () => answer(false), { size: 21 }));
+  }
+
   // ---------- 지도 ----------
 
   // ---------- 지도 그리기: 땅 → 길 → 장식 → (레벨 버튼) → 안개 ----------
 
   drawWorld(cleared) {
-    const w = (this.world = new MapWorld({ count: LEVELS.length, nodeX, nodeY, baseY: BASE_Y, cleared, chestEvery: E.ECO.chest.every }));
+    const w = (this.world = new MapWorld({ count: LEVELS.length, cleared, chestEvery: E.ECO.chest.every }));
     const R = (lo, hi) => Phaser.Math.FloatBetween(lo, hi);
 
-    // 바닥: 화면 근처 조각만 칠한다
+    // 바닥: 화면 근처 조각만, 스크롤을 막지 않게 뒤에서 칠한다
     this.groundLayer = this.add.container(0, 0);
     this.content.add(this.groundLayer);
-    this.chunkRes = Math.min(ZOOM, 2);
-    this.chunkPool = [];
-    for (let k = 0; k < 6; k++) {
-      const key = 'mapch' + k;
-      const tex = this.textures.exists(key)
-        ? this.textures.get(key)
-        : this.textures.createCanvas(key, Math.ceil((X1 - X0) * this.chunkRes), Math.ceil((CH + 2) * this.chunkRes));
-      const im = this.add.image(X0, 0, key).setOrigin(0, 0).setDisplaySize(X1 - X0, CH + 2).setVisible(false);
-      this.groundLayer.add(im);
-      this.chunkPool.push({ tex, im, idx: null });
-    }
+    this.ground = new MapGround(this, this.groundLayer, w);
 
     // 장식과 건물 (아래쪽이 앞에 보이게 y 순서)
     const items = [...w.decor, ...w.landmarks].sort((a, b) => a.y - b.y);
@@ -655,7 +627,7 @@ export class MapScene extends Phaser.Scene {
     for (const sg of w.signs) {
       this.content.add(sprite(this, 'sign', sg.x, sg.y, 0.82));
       // 글자가 팻말 판 안에 들어가도록, 넓으면 줄인다
-      const t = text(this, sg.x, sg.y - 62, `${sg.label}. ${CHAPTERS[sg.label - 1].name}`, 21, '#ffffff', { stroke: '#5a3418', strokeThickness: 7 });
+      const t = text(this, sg.x, sg.y - 75, `${sg.label}. ${tr(CHAPTERS[sg.label - 1].name)}`, 21, '#ffffff', { stroke: '#5a3418', strokeThickness: 7 });
       const maxW = SPRITES.sign.w * 0.82 * MAP_ART * 0.74;
       if (t.width > maxW) t.setScale(maxW / t.width);
       this.content.add(t);
@@ -664,6 +636,8 @@ export class MapScene extends Phaser.Scene {
     // 굴뚝 연기
     if (this.chimney) {
       const puff = () => {
+        const sy = this.chimney.y + this.content.y;
+        if (this.tab !== 'map' || sy < TOP - 40 || sy > BOT + 90) return; // 안 보이면 안 피운다
         const sm = sprite(this, 'smoke', this.chimney.x, this.chimney.y, 0.35).setAlpha(0.9);
         this.content.add(sm);
         this.tweens.add({ targets: sm, x: sm.x + R(8, 22), y: sm.y - R(50, 70), scale: R(0.9, 1.2) * SK, alpha: 0, duration: 2400, ease: 'Sine.Out', onComplete: () => sm.destroy() });
@@ -747,41 +721,38 @@ export class MapScene extends Phaser.Scene {
     this.vig = this.add.image(270, 480, 'map_vig_' + VH).setDepth(2);
   }
 
-  // 화면 근처 바닥 조각을 칠한다 (멀어진 조각은 다시 쓴다)
-  updateChunks() {
-    if (!this.chunkPool) return;
-    const w = this.world;
-    const vt = -this.content.y + TOP - 30, vb = -this.content.y + BOT + 30;
-    const i0 = Math.max(0, Math.floor((vt - w.top) / CH)), i1 = Math.floor((vb - w.top) / CH);
-    const last = Math.floor((w.bottom - w.top) / CH);
-    const vis = [], extra = [];
-    for (let i = i0; i <= Math.min(i1, last); i++) vis.push(i);
-    for (const i of [i0 - 1, i1 + 1]) if (i >= 0 && i <= last) extra.push(i);
-    const keep = new Set([...vis, ...extra].slice(0, this.chunkPool.length));
-    for (const sl of this.chunkPool) if (sl.idx !== null && !keep.has(sl.idx)) (sl.idx = null), sl.im.setVisible(false);
-    let pre = 0;
-    for (const i of [...vis, ...extra]) {
-      if (!keep.has(i) || this.chunkPool.some((s) => s.idx === i)) continue;
-      const isVis = vis.includes(i);
-      if (!isVis && pre++ > 0) break;
-      const sl = this.chunkPool.find((s) => s.idx === null);
-      if (!sl) break;
-      this.paintChunkSlot(sl, i);
+  // 화면 밖 장식·버튼은 그리지 않게 (80레벨치를 매번 다 그리면 폰에서 끊긴다). 위에서 아래로 줄 세워 둔다
+  buildCull() {
+    this.culls = [];
+    for (const o of this.content.list) {
+      if (o === this.groundLayer) continue;
+      let a, b;
+      if (o.cullY) [a, b] = o.cullY;
+      else if (o.type === 'Container') (a = o.y - 110), (b = o.y + 110);
+      else if (o.type === 'Arc') (a = o.y - 20), (b = o.y + 180); // 눈송이는 아래로 떨어진다
+      else {
+        const h = Math.max(o.displayHeight, o.height * SK); // 반짝임은 크기 0에서 커진다
+        (a = o.y - h * o.originY - 70), (b = o.y + h * (1 - o.originY) + 70); // 나비·갈매기가 움직이는 만큼 여유
+      }
+      this.culls.push({ o, a, b });
     }
   }
 
-  paintChunkSlot(sl, i) {
-    const y0 = this.world.top + i * CH, res = this.chunkRes;
-    const ctx = sl.tex.getContext();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, sl.tex.width, sl.tex.height);
-    ctx.setTransform(res, 0, 0, res, -X0 * res, -y0 * res);
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    this.world.paintChunk(ctx, y0, y0 + CH + 2);
-    sl.tex.refresh();
-    sl.idx = i;
-    sl.im.setPosition(X0, y0).setVisible(true);
+  // 한 장면에 한 번만: 자리가 바뀌었으면 보일 것과 바닥을 고른다
+  updateView() {
+    const vt = -this.content.y + TOP, vb = -this.content.y + BOT;
+    if (this.seenY !== this.content.y) {
+      this.seenY = this.content.y;
+      for (const c of this.culls) {
+        const on = c.b > vt && c.a < vb;
+        if (c.o.visible !== on) c.o.setVisible(on);
+      }
+    }
+    this.ground.update(vt, vb);
+  }
+
+  update() {
+    if (this.tab === 'map') this.updateView();
   }
 
   // 마지막 레벨 위: 구름 안개 + "곧 열려요" 표지판
@@ -791,6 +762,7 @@ export class MapScene extends Phaser.Scene {
     const g = this.add.graphics();
     vGradient(g, -300, y0 - 260, 1140, 260, 0xeef2ff, 0xeef2ff, 24, (t) => t * 0.85);
     g.fillStyle(0xeef2ff, 1).fillRect(-300, y0 - 1600, 1140, 1340);
+    g.cullY = [y0 - 1600, y0];
     this.content.add(g);
     const rng = new Phaser.Math.RandomDataGenerator(['fog']);
     for (let y = y0 - 40; y > y0 - 900; y -= 55) {
@@ -803,8 +775,8 @@ export class MapScene extends Phaser.Scene {
     const c = this.add.container(270, sy);
     c.add(card(this, 0, 0, 330, 120, 0x3a4290, { border: 0xffc93c, radius: 26 }));
     c.add(icon(this, -118, 0, 'lock', 64));
-    c.add(text(this, 34, -18, '다음 지역', 28, '#ffe28a', { stroke: '#1b2146', strokeThickness: 6 }));
-    c.add(text(this, 34, 20, '곧 열려요!', 22, '#ffffff', { stroke: '#1b2146', strokeThickness: 5 }));
+    c.add(text(this, 34, -18, '다음 지역', 28, '#ffe28a', { stroke: '#1b2146', strokeThickness: 6, maxW: 220 }));
+    c.add(text(this, 34, 20, '곧 열려요!', 22, '#ffffff', { stroke: '#1b2146', strokeThickness: 5, maxW: 220 }));
     this.content.add(c);
     this.tweens.add({ targets: c, y: sy - 6, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
   }
@@ -832,7 +804,7 @@ export class MapScene extends Phaser.Scene {
     else c.add(text(this, 0, 1, String(lv.id), isCur ? 32 : 28, '#ffffff', { stroke: '#' + shade(fill, -0.6).toString(16).padStart(6, '0'), strokeThickness: 6 }));
     if (hard && !done) {
       const label = lv.difficulty === 'super' ? '아주 어려움' : '어려움';
-      c.add(card(this, 0, R + 18, label.length * 14 + 22, 24, lv.difficulty === 'super' ? 0xb0203a : 0xb04a20, { radius: 12 }));
+      c.add(card(this, 0, R + 18, boxW(label, 13, 14, 22), 24, lv.difficulty === 'super' ? 0xb0203a : 0xb04a20, { radius: 12 }));
       c.add(text(this, 0, R + 18, label, 14, '#ffffff'));
     }
     // 상자 보상 표시 (5레벨마다, 20레벨마다 큰 상자)
@@ -867,40 +839,44 @@ export class MapScene extends Phaser.Scene {
   }
 
   openLevel(lv) {
-    showLevelStart(this, lv, ({ pre, gift }) => this.scene.start('game', { mode: 'level', levelId: lv.id, pre, gift }), {
+    showLevelStart(this, lv, ({ pre, gift, used }) => this.scene.start('game', { mode: 'level', levelId: lv.id, pre, gift, used }), {
       onCoins: () => this.refreshTop(),
     });
   }
 
   buildScroll() {
-    let startY = 0, startC = 0, lastY = 0, lastT = 0, vel = 0, down = false;
+    let startY = 0, startC = 0, down = false, finger = 0;
+    let trail = []; // 최근 손가락 자리 (놓을 때 빠르기를 고르게 재려고)
     // 지도, 또는 긴 탭 화면(상점)을 민다
     const get = () => (this.tab === 'map' ? this.content.y : this.pageScroll.box.y);
     const set = (y) => (this.tab === 'map' ? this.setScroll(y) : this.setPageScroll(y));
     this.input.on('pointerdown', (p) => {
       if ((this.tab !== 'map' && !this.pageScroll) || p.worldY < TOP_H || p.worldY > TAB_Y - 54) return;
       if (this._pops?.length) return; // 창이 떠 있으면 안 밈
+      if (down) return; // 둘째 손가락은 무시
       down = true;
+      finger = p.id;
       this.dragMoved = false;
-      startY = lastY = p.worldY;
+      startY = p.worldY;
       startC = get();
-      lastT = p.time;
-      vel = 0;
+      trail = [{ y: p.worldY, t: p.time }];
       if (this.fling) this.fling.stop();
     });
     this.input.on('pointermove', (p) => {
-      if (!down) return;
-      const dy = p.worldY - startY;
-      if (Math.abs(dy) > 10) this.dragMoved = true;
-      if (this.dragMoved) set(startC + dy);
-      const dt = Math.max(1, p.time - lastT);
-      vel = (p.worldY - lastY) / dt;
-      lastY = p.worldY;
-      lastT = p.time;
+      if (!down || p.id !== finger) return;
+      if (!this.dragMoved && Math.abs(p.worldY - startY) > 10) {
+        this.dragMoved = true;
+        startY += Math.sign(p.worldY - startY) * 10; // 밀기 시작할 때 10칸 툭 튀지 않게
+      }
+      if (this.dragMoved) set(startC + p.worldY - startY);
+      trail.push({ y: p.worldY, t: p.time });
+      while (trail.length > 2 && p.time - trail[0].t > 90) trail.shift();
     });
-    const up = () => {
-      if (!down) return;
+    const up = (p) => {
+      if (!down || p.id !== finger) return;
       down = false;
+      const a = trail[0], b = trail[trail.length - 1];
+      const vel = p.time - b.t > 80 ? 0 : Phaser.Math.Clamp((b.y - a.y) / Math.max(8, b.t - a.t), -4.5, 4.5); // 멈췄다 떼면 안 미끄러지고, 한 번에 16레벨쯤까지만
       if (this.dragMoved && Math.abs(vel) > 0.2) {
         const to = get() + vel * 380;
         const st = { y: get() };
@@ -919,6 +895,5 @@ export class MapScene extends Phaser.Scene {
 
   setScroll(y) {
     this.content.y = Phaser.Math.Clamp(y, this.minY, this.maxY);
-    this.updateChunks();
   }
 }

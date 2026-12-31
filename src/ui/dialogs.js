@@ -1,17 +1,20 @@
-// 여러 화면에서 함께 쓰는 창: 레벨 시작, 부스터 사기, 하트 없음, 새 부스터, 광고·결제 자리
-import { text, button, popup, card, toast, UI_COLORS } from './kit.js';
+// 여러 화면에서 함께 쓰는 창: 레벨 시작, 부스터 사기, 하트 없음, 새 부스터, 광고 자리
+import { boxW, text, button, popup, card, toast, UI_COLORS } from './kit.js';
 import { icon, GOAL_TEX } from './icons.js';
 import * as E from '../game/economy.js';
 import { Sound } from '../game/sound.js';
 import { Save } from '../save.js';
+// 부스터 설명 글 칸: 다른 말은 길어서 폭에 맞춰 줄을 바꾼다
+const DESC = isKo ? {} : { wrap: 370, maxW: 376, maxH: 96 };
 import { rewardAd } from '../platform/index.js';
+import { LOCALE, isKo } from '../i18n/index.js';
 
 // 새 장애물 소개 (레벨 isNew)
 const NEW_OBSTACLE = { ice: ['ice2', '얼음'], vine: ['vine', '덩굴'], stone: ['stone', '돌'], timer: ['tbomb', '시한폭탄'], snow: ['snow', '눈 더미'], lock: ['lock', '자물쇠 상자'] };
 const DIFF = { hard: { label: '어려움', color: 0xff7a45 }, super: { label: '아주 어려움', color: 0xff3d6a } };
 
 function chip(scene, P, x, y, label, color) {
-  const w = label.length * 17 + 34;
+  const w = boxW(label, 17, 17, 34);
   const g = scene.add.graphics();
   g.fillStyle(0x070920, 1).fillRoundedRect(x - w / 2 - 2, y - 17, w + 4, 36, 18);
   g.fillStyle(color, 1).fillRoundedRect(x - w / 2, y - 15, w, 30, 15);
@@ -52,7 +55,7 @@ export function showLevelStart(scene, level, onStart, opts = {}) {
   let x = -((goals.length - 1) * 140) / 2;
   P.add(card(scene, 0, y, Math.max(220, goals.length * 140 + 20), 78, 0x1b2150));
   for (const [k, n] of goals) {
-    if (k === 'score') P.add(text(scene, 0, y, `점수 ${n.toLocaleString()}`, 32, '#ffd76a', { stroke: '#3b1f00', strokeThickness: 5 }));
+    if (k === 'score') P.add(text(scene, 0, y, `점수 ${n.toLocaleString(LOCALE)}`, 32, '#ffd76a', { stroke: '#3b1f00', strokeThickness: 5 }));
     else {
       P.add(scene.add.image(x - 30, y, GOAL_TEX[k]).setDisplaySize(56, 56));
       P.add(text(scene, x + 18, y, `×${n}`, 32, '#ffffff', { ox: 0, stroke: '#070920', strokeThickness: 5 }));
@@ -60,7 +63,7 @@ export function showLevelStart(scene, level, onStart, opts = {}) {
     x += 140;
   }
   y += 62;
-  P.add(text(scene, 0, y, `블록 ${level.moves}개 안에`, 21, '#c9d0ff'));
+  P.add(text(scene, 0, y, `블록 ${level.moves}개 안에`, 21, '#c9d0ff', { maxW: 420 }));
   y += 30;
   if (fresh) {
     // 다른 게임처럼: 새 장애물 그림을 크게 보여 주며 소개
@@ -69,12 +72,12 @@ export function showLevelStart(scene, level, onStart, opts = {}) {
     const im = scene.add.image(-130, y + 34, fresh[0]).setDisplaySize(62, 62);
     P.add(im);
     scene.tweens.add({ targets: im, angle: { from: -6, to: 6 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    P.add(text(scene, 30, y + 20, '새 장애물!', 20, '#ffd76a'));
-    P.add(text(scene, 30, y + 48, fresh[1], 28, '#ffffff', { stroke: '#070920', strokeThickness: 5 }));
+    P.add(text(scene, 30, y + 20, '새 장애물!', 20, '#ffd76a', { maxW: 250 }));
+    P.add(text(scene, 30, y + 48, fresh[1], 28, '#ffffff', { stroke: '#070920', strokeThickness: 5, maxW: 250, maxH: 44 }));
     y += 84;
   }
   if (tip) {
-    P.add(text(scene, 0, y + 30, tip, 19, '#ffffff', { wrap: 400, weight: 'normal', lineSpacing: 6 }));
+    P.add(text(scene, 0, y + 30, tip, 19, '#ffffff', { wrap: 400, weight: 'normal', lineSpacing: 6, maxW: 410, maxH: 76 }));
     y += 70;
   }
 
@@ -98,11 +101,11 @@ export function showLevelStart(scene, level, onStart, opts = {}) {
       slot.add(ic);
       if (!open) {
         slot.add(icon(scene, 0, -12, 'lock', 40));
-        slot.add(text(scene, 0, 38, `레벨 ${b.unlock}`, 16, '#8d96d0'));
+        slot.add(text(scene, 0, 38, `레벨 ${b.unlock}`, 16, '#8d96d0', { maxW: 108 }));
       } else if (sel[id]) {
-        slot.add(text(scene, 0, 38, '사용!', 18, '#5df29a'));
+        slot.add(text(scene, 0, 38, '사용!', 18, '#5df29a', { maxW: 108 }));
       } else if (n > 0) {
-        slot.add(text(scene, 0, 38, b.name, 15, '#ffffff'));
+        slot.add(text(scene, 0, 38, b.name, 15, '#ffffff', { maxW: 108, maxH: 32 }));
       } else {
         slot.add(icon(scene, -22, 38, 'coin', 24));
         slot.add(text(scene, -6, 39, String(b.price), 17, '#ffd76a', { ox: 0 }));
@@ -135,45 +138,57 @@ export function showLevelStart(scene, level, onStart, opts = {}) {
   if (giftStr) {
     P.add(card(scene, 0, y + 8, 380, 40, 0x5a2a7a, { radius: 20 }));
     P.add(icon(scene, -170, y + 8, 'trophy', 34));
-    P.add(text(scene, 10, y + 9, `${streakLabel()} 선물: ${giftStr}`, 18, '#ffe28a'));
+    P.add(text(scene, 10, y + 9, `${streakLabel()} 선물: ${giftStr}`, 18, '#ffe28a', { maxW: 310 }));
     y += 46;
   }
   P.add(button(scene, 0, H / 2 - 64, 280, 76, '시작', UI_COLORS.green, () => {
     if (E.hearts().n <= 0) return showHearts(scene, () => opts.onCoins?.());
     const pre = { rocket: gift.rocket || 0, plus3: false, small: false };
+    const used = []; // 이번에 쓴 내 부스터 (하나도 안 놓고 나가면 돌려준다)
     for (const id of E.PRE_IDS) {
       if (!sel[id]) continue;
       if (!E.useBooster(id)) continue;
+      used.push(id);
       if (id === 'rocket') pre.rocket++;
       else pre[id] = true;
     }
-    pop.close(() => onStart({ pre, gift: { hammer: gift.hammer || 0 } }));
+    pop.close(() => onStart({ pre, used, gift: { hammer: gift.hammer || 0 } }));
   }, { size: 34 }));
   return pop;
 }
 
-// 부스터 사기 (코인)
+// 부스터 받기: 코인으로 사기 · 광고 보고 1개 (상점, 레벨 시작 창, 판 중에 다 떨어졌을 때 함께 씀)
 export function showBuyBooster(scene, id, onBought) {
   const b = E.BOOSTERS[id];
-  const pop = popup(scene, 420, 420, 1500, { title: b.name, onClose: () => {} });
+  const pop = popup(scene, 420, 500, 1500, { title: b.name, onClose: () => {} });
   const P = pop.panel;
-  P.add(card(scene, 0, -90, 150, 150, 0x1b2150));
-  P.add(icon(scene, 0, -90, id, 110));
-  P.add(text(scene, 0, 30, b.desc, 19, '#ffffff', { weight: 'normal', lineSpacing: 6 }));
-  P.add(button(scene, 0, 140, 250, 72, String(b.price), UI_COLORS.green, () => {
+  P.add(card(scene, 0, -130, 150, 150, 0x1b2150));
+  P.add(icon(scene, 0, -130, id, 110));
+  P.add(text(scene, 0, -10, b.desc, 19, '#ffffff', { weight: 'normal', lineSpacing: 6, ...DESC }));
+  P.add(button(scene, 0, 90, 290, 70, String(b.price), UI_COLORS.green, () => {
     if (!E.buyBooster(id)) {
       Sound.invalid();
       return toast(scene, '코인이 모자라요', 820, 3000);
     }
     Sound.coin(2);
     pop.close(() => onBought?.());
-  }, { icon: 'coin', size: 30 }));
+  }, { icon: 'coin', size: isKo ? 30 : 27, sub: `지금 코인 ${E.coins().toLocaleString(LOCALE)}개` }));
+  const kind = 'item_' + id;
+  const left = E.adsLeft(kind);
+  P.add(button(scene, 0, 176, 290, 70, '광고 보고 1개', left ? 0x8a5cff : 0x5a628a, () => {
+    if (E.adsLeft(kind) <= 0) return toast(scene, '오늘은 다 받았어요. 내일 또 받을 수 있어요', 820, 3000);
+    pop.close(() => rewardAd(scene, () => {
+      E.useAd(kind);
+      E.addBooster(id, 1);
+      showReward(scene, '광고 보상', { boosters: { [id]: 1 } }, () => onBought?.(), id);
+    }));
+  }, { icon: 'ad', size: 25, sub: `오늘 ${left}/${E.ECO.ads.item.perDay}` }));
   return pop;
 }
 
 // 하트가 없을 때 (또는 모자랄 때): 코인으로 가득 채우기 · 광고 보고 하트 1개
 export function showHearts(scene, onChange) {
-  const pop = popup(scene, 440, 560, 1500, { title: '하트가 없어요', onClose: () => {} });
+  const pop = popup(scene, 440, 560, 1500, { title: E.hearts().n > 0 ? '하트 채우기' : '하트가 없어요', onClose: () => {} });
   const P = pop.panel;
   P.add(icon(scene, 0, -150, 'heart', 130));
   const t = text(scene, 0, -150, '0', 46, '#ffffff', { stroke: '#8a1530', strokeThickness: 8 });
@@ -188,7 +203,7 @@ export function showHearts(scene, onChange) {
   tick();
   const ev = scene.time.addEvent({ delay: 500, loop: true, callback: tick });
   pop.once('destroy', () => ev.remove());
-  P.add(text(scene, 0, -4, '하트는 레벨에서 졌을 때만 줄어요', 17, '#8d96d0', { weight: 'normal' }));
+  P.add(text(scene, 0, -4, '하트는 레벨에서 지거나 중간에 나가면 줄어요', 17, '#8d96d0', { weight: 'normal', maxW: 390, maxH: 44 }));
   P.add(button(scene, 0, 86, 300, 76, String(E.ECO.hearts.refillCost), UI_COLORS.green, () => {
     if (E.hearts().n >= E.ECO.hearts.max) return pop.close();
     if (!E.spendCoins(E.ECO.hearts.refillCost)) {
@@ -226,9 +241,9 @@ export function showNewBoosters(scene, ids, onDone) {
   const ic = icon(scene, 0, -90, id, 130);
   P.add(ic);
   scene.tweens.add({ targets: ic, y: -100, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-  P.add(text(scene, 0, 10, b.name, 34, '#ffe28a', { stroke: '#3b1f00', strokeThickness: 6 }));
-  P.add(text(scene, 0, 80, b.desc, 19, '#ffffff', { weight: 'normal', lineSpacing: 6 }));
-  P.add(text(scene, 0, 140, `선물로 ${E.ECO.freeOnUnlock}개를 드려요`, 19, '#5df29a'));
+  P.add(text(scene, 0, 10, b.name, 34, '#ffe28a', { stroke: '#3b1f00', strokeThickness: 6, maxW: 390 }));
+  P.add(text(scene, 0, 80, b.desc, 19, '#ffffff', { weight: 'normal', lineSpacing: 6, ...DESC }));
+  P.add(text(scene, 0, 140, `선물로 ${E.ECO.freeOnUnlock}개를 드려요`, 19, '#5df29a', { maxW: 390 }));
   Sound.win();
   P.add(button(scene, 0, 200, 240, 66, '좋아요', UI_COLORS.green, () => pop.close(() => showNewBoosters(scene, ids.slice(1), onDone)), { size: 28 }));
 }
@@ -238,23 +253,15 @@ export function fakeAd(scene, onDone) {
   const pop = popup(scene, 400, 220, 3000);
   pop.panel.add(icon(scene, 0, -40, 'ad', 70));
   pop.panel.add(text(scene, 0, 24, '광고 자리', 26));
-  pop.panel.add(text(scene, 0, 60, '(지금은 바로 넘어가요)', 17, '#aab3ff', { weight: 'normal' }));
+  pop.panel.add(text(scene, 0, 60, '(지금은 바로 넘어가요)', 17, '#aab3ff', { weight: 'normal', maxW: 350 }));
   scene.time.delayedCall(900, () => pop.close(onDone));
 }
 
-// 결제 자리 (앱으로 만들 때 마총사의 결제 코드를 연결)
-export function fakePay(scene, price, onDone) {
-  const pop = popup(scene, 420, 240, 3000);
-  pop.panel.add(text(scene, 0, -40, `결제 자리 · ${price}`, 26));
-  pop.panel.add(text(scene, 0, 10, '(시험판이라 돈은 안 나가고\n바로 받아요)', 17, '#aab3ff', { weight: 'normal', lineSpacing: 6 }));
-  scene.time.delayedCall(1000, () => pop.close(onDone));
-}
-
-// 보상 받기 창 (상자, 광고 보상, 산 상품). rewards = { coins, boosters: { id: n }, infinite: 분, hearts: n }
+// 보상 받기 창 (상자, 광고 보상). rewards = { coins, boosters: { id: n }, infinite: 분, hearts: n }
 // opts.double = { left, onAd(onFail) } → '광고 보고 2배' 단추 (상자 보상). 광고가 안 되면 onFail = 이 창을 다시 띄움
 export function showReward(scene, title, rewards, onDone, iconName = 'chest', opts = {}) {
   const items = [];
-  if (rewards.coins) items.push(['coin', `+${rewards.coins.toLocaleString()}`]);
+  if (rewards.coins) items.push(['coin', `+${rewards.coins.toLocaleString(LOCALE)}`]);
   for (const [id, n] of Object.entries(rewards.boosters || {})) items.push([id, `+${n}`]);
   if (rewards.hearts) items.push(['heart', `+${rewards.hearts}`]);
   if (rewards.infinite) items.push(['heartInf', E.fmtMinutes(rewards.infinite)]);

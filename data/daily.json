@@ -25,6 +25,7 @@
   },
   {
    "id": 1002,
+   "needs": 11,
    "difficulty": "normal",
    "seed": 1011049,
    "pool": "normal",
@@ -70,6 +71,7 @@
   },
   {
    "id": 1004,
+   "needs": 11,
    "difficulty": "normal",
    "seed": 1013098,
    "pool": "normal",
@@ -93,6 +95,7 @@
   },
   {
    "id": 1005,
+   "needs": 11,
    "difficulty": "normal",
    "seed": 1014076,
    "pool": "normal",
@@ -160,6 +163,7 @@
   },
   {
    "id": 1008,
+   "needs": 11,
    "difficulty": "normal",
    "seed": 1017072,
    "pool": "normal",
@@ -206,6 +210,7 @@
   },
   {
    "id": 1010,
+   "needs": 11,
    "difficulty": "normal",
    "seed": 1019121,
    "pool": "normal",
@@ -298,6 +303,7 @@
   },
   {
    "id": 1014,
+   "needs": 11,
    "difficulty": "normal",
    "seed": 1023126,
    "pool": "normal",
@@ -343,6 +349,7 @@
   },
   {
    "id": 1016,
+   "needs": 11,
    "difficulty": "normal",
    "seed": 1025299,
    "pool": "normal",
@@ -435,6 +442,7 @@
   },
   {
    "id": 1020,
+   "needs": 11,
    "difficulty": "normal",
    "seed": 1029180,
    "pool": "normal",
@@ -483,6 +491,7 @@
   },
   {
    "id": 1022,
+   "needs": 11,
    "difficulty": "normal",
    "seed": 1031229,
    "pool": "normal",

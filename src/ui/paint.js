@@ -42,7 +42,30 @@ export function mix(a, b, t) {
   return toHex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t);
 }
 export const lit = (c, t) => mix(c, '#ffffff', t);
-export const dim = (c, t) => mix(c, '#000000', t);
+// 그늘 색: 검정을 섞으면 탁해지므로(노랑 → 흙색) 색을 살리면서 어둡게 한다.
+// 노랑·주황·빨강은 붉은 쪽으로, 초록·파랑·보라는 남보라 쪽으로 살짝 돌리고 더 진하게. 회색 계열은 그대로 어둡게.
+const DIM = new Map();
+export function dim(c, t) {
+  const k = c + t;
+  let v = DIM.get(k);
+  if (!v) DIM.set(k, (v = deepen(c, t)));
+  return v;
+}
+function deepen(c, t) {
+  const [r, g, b] = hex(c).map((v) => v / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (d < 0.1) return mix(c, '#000000', t);
+  let h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h *= 60;
+  const aim = h < 75 ? 8 : h > 320 ? 340 : 245; // 그늘이 향하는 색
+  const h2 = h + (aim - h) * (h < 75 ? 0.42 : 0.2) * t;
+  const s2 = Math.min(1, (d / mx) * (1 + 0.45 * t)), v2 = mx * (1 - 0.88 * t);
+  const f = (n) => {
+    const q = (n + h2 / 60) % 6;
+    return 255 * v2 * (1 - s2 * Math.max(0, Math.min(q, 4 - q, 1)));
+  };
+  return toHex(f(5), f(3), f(1));
+}
 export function rgba(c, a) {
   const [r, g, b] = hex(c);
   return `rgba(${r},${g},${b},${a})`;

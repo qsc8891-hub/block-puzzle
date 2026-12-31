@@ -19,7 +19,7 @@ export function measure(w = window.innerWidth, h = window.innerHeight) {
   const fit = Math.min(w / W, h / (H + EXTRA));
   ZOOM = Math.round(Math.min(3, Math.max(1, fit * (window.devicePixelRatio || 1))) * 100) / 100;
 }
-measure();
+if (typeof window !== 'undefined') measure(); // 뒤에서 도는 지도 화가(mapWorker.js)에는 화면이 없다
 
 export function setupCamera(scene) {
   const cam = scene.cameras.main;

@@ -8,6 +8,10 @@
     "captureInput": false
   },
   "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_notify",
+      "iconColor": "#3a8cf0"
+    },
     "SystemBars": {
       "insetsHandling": "css",
       "style": "LIGHT",

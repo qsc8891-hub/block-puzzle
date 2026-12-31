@@ -11,6 +11,7 @@
     "check": "node scripts/check-levels.mjs",
     "economy": "node scripts/check-economy.mjs",
     "daily": "node scripts/make-daily.mjs",
+    "i18n": "node scripts/i18n/collect.mjs",
     "build:android": "node scripts/build-android.mjs",
     "build:aab": "node scripts/build-aab.mjs",
     "android:key": "node scripts/android-key.mjs",
@@ -21,8 +22,8 @@
     "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.7.1",
+    "@capacitor/local-notifications": "^8.3.2",
     "@capacitor/preferences": "^8.0.1",
-    "@capgo/native-purchases": "^8.11.2",
     "phaser": "^3.90.0"
   },
   "devDependencies": {

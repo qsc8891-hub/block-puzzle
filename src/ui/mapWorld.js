@@ -1,5 +1,5 @@
 // 지도 세계: 땅·길·개울·연못·바다·섬·사막·설산의 배치를 정하고, 바닥을 캔버스에 칠한다.
-// 바닥은 아주 길어서 한 장으로 못 만든다 → 세로 CH씩 잘라서, 화면 근처 조각만 칠한다 (MapScene이 관리).
+// 바닥은 아주 길어서 한 장으로 못 만든다 → 세로 CH씩 잘라서, 화면 근처 조각만 칠한다 (mapGround.js가 관리).
 // 같은 seed를 쓰므로 몇 번을 다시 칠해도 똑같이 나온다.
 import { rand, rgba, circle, ellipse, rrect, smoothClosed, blobPts, scalePts, lin, rad, fill, stroke, softSpot, clipped } from './paint.js';
 
@@ -7,6 +7,11 @@ export const X0 = -12;
 export const X1 = 552;
 export const CH = 480;
 export const ROAD_R = 22;
+// 레벨 버튼 자리 (화면과 mapWorker.js가 같이 쓴다)
+export const GAP = 108;
+export const BASE_Y = 760;
+export const nodeY = (id) => BASE_Y - (id - 1) * GAP;
+export const nodeX = (id) => 270 + Math.sin(id * 0.85) * 150;
 
 // y 순서로 정렬해 두고 범위만 빠르게 꺼내는 목록
 class YList {
@@ -52,7 +57,8 @@ class Grid {
 }
 
 export class MapWorld {
-  constructor({ count, nodeX, nodeY, baseY, cleared, chestEvery, seaFrom = 21, desertFrom = 41, snowFrom = 61, riverAt = 10 }) {
+  constructor({ count, cleared, chestEvery, seaFrom = 21, desertFrom = 41, snowFrom = 61, riverAt = 10 }) {
+    const baseY = BASE_Y;
     Object.assign(this, { count, baseY, cleared, chestEvery, seaFrom, desertFrom, snowFrom, riverAt });
     this.nodes = Array.from({ length: count }, (_, i) => ({ id: i + 1, x: nodeX(i + 1), y: nodeY(i + 1) }));
     this.top = Math.floor(nodeY(count) - 1000);
@@ -272,13 +278,13 @@ export class MapWorld {
     if (N[27] && this.hasSea) {
       const x = N[27].x > 270 ? 106 : 434, y = N[27].y + 56;
       this.islands.push({ x, y: y - 4, rx: 70, ry: 40, seed: 777, rocks: true });
-      put('lighthouse', x, y, 0.9, [[0, -60, 70], [0, -140, 50]], { glow: [0, -140] });
+      put('lighthouse', x, y, 0.9, [[0, -60, 70], [0, -140, 50]], { glow: [0, -192] });
     }
     // 사막: 피라미드 (47레벨 근처), 오아시스 (54레벨 근처)
     this.oasis = null;
     if (this.hasDesert && N[46]) {
       const x = N[46].x > 270 ? 116 : 424, y = N[46].y + 70;
-      if (far(x, y, 110)) put('pyramid', x, y, 0.85, [[0, -50, 90], [0, -100, 60]]);
+      if (far(x, y, 110)) put('pyramid', x, y, 0.85, [[0, -50, 112], [0, -100, 60], [0, 0, 96]]);
     }
     if (this.hasDesert && N[53]) {
       const x = N[53].x > 270 ? 110 : 430, y = N[53].y + 40;
@@ -293,7 +299,7 @@ export class MapWorld {
     // 설산: 이글루 (66레벨 근처), 눈사람 (73레벨 근처)
     if (this.hasSnow && N[65]) {
       const x = N[65].x > 270 ? 112 : 428, y = N[65].y + 66;
-      if (far(x, y, 100)) put('igloo', x, y, 0.85, [[0, -50, 80]]);
+      if (far(x, y, 100)) put('igloo', x, y, 0.85, [[0, -50, 98], [0, 0, 84]]);
     }
     if (this.hasSnow && N[72]) {
       const x = N[72].x > 270 ? 120 : 420, y = N[72].y + 56;
@@ -322,6 +328,44 @@ export class MapWorld {
         if (!far(x, y, 130) || B.hit(x, y, 60) || this.inIsland(x, y, 2)) continue;
         put('boat', x, y, 0.9, [[0, -40, 56]], { bob: true });
         made++;
+      }
+      // 바다 식구들: 부표·나룻배·돌고래·고래 꼬리 (배·섬 자리는 그대로 두려고 주사위를 따로 굴린다)
+      const q = rand('sea-life');
+      const SEA = [['buoy', 3, 0.85, 26, 100], ['rowboat', 2, 0.9, 44, 110], ['dolphin', 3, 0.88, 46, 120], ['whaleTail', 1, 0.9, 50, 170]];
+      for (const [key, n, sc, rr, away] of SEA) {
+        for (let t = 0, made = 0; t < 500 && made < n; t++) {
+          const x = q.range(46, 494), y = q.range(this.seaTopY + 100, this.seaLine - 110);
+          if (!far(x, y, away) || B.hit(x, y, rr + 14) || this.inIsland(x, y, 2.2)) continue;
+          put(key, x, y, sc, [[0, -rr * 0.5, rr]], { bob: true, flip: key === 'dolphin' ? x > 270 : q() < 0.5 });
+          made++;
+        }
+      }
+      // 장식 섬 하나에 파라솔
+      const isle = this.islands.filter((i) => i.grass)[1];
+      if (isle) put('parasol', isle.x + (isle.x > 270 ? -30 : 30), isle.y + 12, 0.62, []);
+    }
+    // 숲: 천막 + 모닥불 (17레벨 근처), 사막: 천막 (57레벨 근처), 설산: 펭귄 (이글루 옆, 77레벨 근처)
+    const camp = (nd, dy, fire) => {
+      if (!nd) return;
+      const x = nd.x > 270 ? 104 : 436, y = nd.y + dy, d = x > 270 ? -1 : 1;
+      if (!far(x, y, 96) || B.hit(x, y - 30, 50)) return;
+      put('tent', x, y, 0.88, [[0, -34, 54]], { flip: x > 270 });
+      if (fire) put('campfire', x + d * 62, y + 14, 0.78, [[0, -16, 24]]);
+    };
+    camp(N[16], 60, true);
+    if (this.hasDesert) camp(N[56], 64, false);
+    if (this.hasSnow) {
+      // 둘씩 다닌다. 둘레에 나무가 못 들어오게 자리를 넉넉히 잡는다
+      const pen = (x, y, need = 54) => {
+        if (!far(x, y, need)) return;
+        put('penguin', x, y, 0.78, [[10, -16, 46]]);
+        put('penguin', x + 32, y + 10, 0.64, [], { flip: true });
+      };
+      const ig = L.find((o) => o.key === 'igloo');
+      if (ig) pen(ig.x + (ig.x > 270 ? -78 : 46), ig.y + 34, 40);
+      if (N[76]) {
+        const x = N[76].x > 270 ? 96 : 412, y = N[76].y + 50;
+        if (!B.hit(x + 10, y - 16, 30)) pen(x, y);
       }
     }
   }
@@ -361,8 +405,8 @@ export class MapWorld {
       for (const [k, w] of list) if ((v -= w) < 0) return k;
       return list[0][0];
     };
-    const DESERT = [['cactus', 3], ['cactusRound', 2.6], ['mesa', 1.3], ['dryBush', 3.2]];
-    const SNOWY = [['snowMound', 3], ['iceRock', 1.6], ['snowman', 0.35]];
+    const DESERT = [['cactus', 3], ['cactusRound', 2.6], ['mesa', 1.3], ['dryBush', 3.2], ['ruin', 0.7]];
+    const SNOWY = [['snowMound', 3], ['iceRock', 1.6], ['crystal', 1.3], ['snowman', 0.35]];
     const nodeHit = (x, y, rr) => this.nodes.some((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < (rr + 46) ** 2);
     const yTop = this.fogY - 60, yBot = this.baseY + 330;
     for (let y = yTop; y < yBot; y += 17) {
@@ -408,8 +452,8 @@ export class MapWorld {
           const big = key === 'cactus' || key === 'mesa';
           if (big && dr < 70) continue;
           const s = r.range(0.8, 1.05);
-          const rr = (key === 'cactus' ? 28 : key === 'mesa' ? 38 : key === 'cactusRound' ? 22 : 15) * s;
-          const cy = py - (key === 'cactus' ? 44 : rr * 0.7) * s;
+          const rr = (key === 'cactus' ? 28 : key === 'mesa' ? 46 : key === 'cactusRound' ? 22 : key === 'ruin' ? 30 : 15) * s;
+          const cy = py - (key === 'cactus' ? 44 : key === 'mesa' ? 40 : rr * 0.7) * s;
           if (this.region(px, py + 20) !== 'desert' || py < this.fogY + 30) continue;
           if (this.roadDist(px, cy) < ROAD_R + rr + 2 || nodeHit(px, cy, rr - 4) || this.blockers.hit(px, cy, rr)) continue;
           if (taken.hit(px, cy, rr, 0.9)) continue;
@@ -429,7 +473,7 @@ export class MapWorld {
           } else if (dr > ROAD_R + 22) {
             if (r() > 0.07) continue;
             const key = pick(SNOWY);
-            const s = r.range(0.8, 1.05), rr = (key === 'snowman' ? 26 : key === 'iceRock' ? 24 : 18) * s, cy = py - rr * 0.7;
+            const s = r.range(0.8, 1.05), rr = (key === 'snowman' ? 26 : key === 'crystal' ? 34 : key === 'iceRock' ? 26 : key === 'snowMound' ? 22 : 18) * s, cy = py - rr * 0.7;
             if (this.region(px, py + 20) !== 'snow') continue;
             if (this.roadDist(px, cy) < ROAD_R + rr + 2 || nodeHit(px, cy, rr - 4) || this.blockers.hit(px, cy, rr)) continue;
             if (taken.hit(px, cy, rr, 0.9)) continue;
@@ -554,6 +598,17 @@ export class MapWorld {
   }
 
   // ---------- 칠하기 ----------
+
+  // i번째 바닥 조각을 캔버스에 칠한다 (res = 1칸을 몇 점으로)
+  paintTo(ctx, i, res) {
+    const y0 = this.top + i * CH;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.setTransform(res, 0, 0, res, -X0 * res, -y0 * res);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    this.paintChunk(ctx, y0, y0 + CH + 2);
+  }
 
   paintChunk(ctx, y0, y1) {
     const seaTop = this.hasSea ? this.seaLine + 40 : -1e9;
